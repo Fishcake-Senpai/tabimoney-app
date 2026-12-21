@@ -161,7 +161,7 @@
     const series = visible(container, cfg.series);
     if (!dates.length) return emptyState(container, cfg.empty || "Sem dados no período.");
     const W = container.clientWidth || 600, H = cfg.height || 260;
-    const m = { t: 12, r: 16, b: 26, l: 64 };
+    const m = { t: 12, r: cfg.marca ? 36 : 16, b: 26, l: 64 };
     const iw = W - m.l - m.r, ih = H - m.t - m.b;
     // empilhamento
     const stacked = series.some((s) => s.stack);
@@ -224,7 +224,11 @@
         el("path", { d: area + "Z", ...fill, stroke: "none" }, draw);
       }
       el("path", { d, fill: "none", stroke: s.color, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }, draw);
-      if (lastI >= 0 && dates.length > 1) {
+      if (lastI >= 0 && dates.length > 1 && cfg.marca) {
+        // o boi da marca anda na ponta da linha (o desenho tem 64 de lado e aparece com 24)
+        const px = x(lastI) + 6, py = Math.max(0, y(tops[k][lastI]) - 13);
+        el("use", { href: "/static/brand/simbolo.svg#simbolo", transform: `translate(${px.toFixed(1)} ${py.toFixed(1)}) scale(0.375)`, class: "ponta-marca" }, draw);
+      } else if (lastI >= 0 && dates.length > 1) {
         el("circle", { cx: x(lastI), cy: y(tops[k][lastI]), r: 4, fill: s.color, class: "end-dot" }, draw);
       }
     });
@@ -393,7 +397,7 @@
         const rows = data.filter((p) => p.d >= start);
         const byClass = view === "classes" || node.dataset.view === "classes";
         lineChart(node, {
-          dates: rows.map((p) => p.d), yFormat: moneyShort, tipFormat: money, aria: "Evolução do patrimônio", zeroBased: byClass,
+          dates: rows.map((p) => p.d), yFormat: moneyShort, tipFormat: money, aria: "Evolução do patrimônio", zeroBased: byClass, marca: !byClass,
           empty: "Importe extratos ou posições para ver a evolução.", height: +node.dataset.height || 260,
           series: !byClass ? [{ label: "Patrimônio", color: c1, values: rows.map((p) => p.nw), area: true }] : [
             { label: "Renda variável", color: c1, values: rows.map((p) => p.eq), area: true, stack: true },

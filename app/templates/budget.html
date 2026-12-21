@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_ui.html" import icon, chip, badge, progress, gastos_tabs, modal, hint %}
+{% from "_ui.html" import marca, icon, chip, badge, progress, gastos_tabs, modal, hint %}
 {% block title %}Orçamento{% endblock %}
 {% set state_badge = {"ok": ("ok", "No ritmo"), "risco": ("warn", "Em risco"), "estourou": ("err", "Estourou")} %}
 {% set action_label = {"criar": "Criar meta", "ajustar": "Ajustar meta", "manter": "Manter", "remover": "Remover meta", "economizar": "Economizar"} %}
@@ -79,7 +79,7 @@
 {% else %}
 <section class="card budget-empty" id="orcamento">
   <div class="budget-cta">
-    <img src="/static/brand/mascote-128.png" alt="" width="64" height="64">
+    {{ marca(56) }}
     <div>
       <h2 class="card-title">Coloque rédea nos gastos</h2>
       <p class="muted">Metas por grupo de categorias mostram, durante o mês, onde o dinheiro escapa e quanto ainda cabe por dia.

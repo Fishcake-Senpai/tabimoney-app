@@ -24,11 +24,14 @@ def data_uri(path: Path) -> str:
 
 @lru_cache(maxsize=1)
 def font_faces() -> Markup:
-    """@font-face da Inter com os dois arquivos embutidos."""
+    """@font-face da Inter e da Bricolage Grotesque (títulos) com os arquivos embutidos."""
     faces = []
-    for name, ranges in (("inter-latin.woff2", _LATIN), ("inter-latin-ext.woff2", _LATIN_EXT)):
+    for family, weight, name, ranges in (
+        ("Inter", "100 900", "inter-latin.woff2", _LATIN), ("Inter", "100 900", "inter-latin-ext.woff2", _LATIN_EXT),
+        ("Bricolage Grotesque", "200 800", "bricolage-latin.woff2", _LATIN),
+    ):
         faces.append(
-            '@font-face { font-family: "Inter"; font-style: normal; font-weight: 100 900; font-display: swap; '
+            f'@font-face {{ font-family: "{family}"; font-style: normal; font-weight: {weight}; font-display: swap; '
             f'src: url("{data_uri(STATIC / "fonts" / name)}") format("woff2"); unicode-range: {ranges}; }}'
         )
     return Markup("\n".join(faces))

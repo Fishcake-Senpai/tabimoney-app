@@ -2,7 +2,7 @@
 
 `montar` junta o que as telas de Gastos, Orçamento e Investimentos já calculam (transferências entre contas
 próprias ficam de fora das receitas e despesas, estorno abate o gasto) e `renderizar` gera o HTML com fonte,
-ícones e mascote embutidos, sem nada da internet. Por padrão, números de conta e nomes de pessoas em Pix e
+ícones e logo embutidos, sem nada da internet. Por padrão, números de conta e nomes de pessoas em Pix e
 transferências saem mascarados, porque o arquivo é feito para sair da máquina.
 """
 from __future__ import annotations
@@ -582,7 +582,7 @@ def renderizar(d: dict[str, Any], nonce: str | None = None) -> str:
               | {g["icone"] for g in d["extrato"] or []})
     return _ambiente().get_template("relatorio_export.html").render(
         d=d, p=d["periodo"], nonce=nonce, fontes=embutir.font_faces(), sprite=embutir.icon_sprite(icones),
-        mascote=embutir.brand_image("mascote-128.png"), favicon=embutir.brand_image("favicon-32.png"),
+        marca=embutir.brand_image("icone.svg"), favicon=embutir.brand_image("favicon-32.png"),
     )
 
 

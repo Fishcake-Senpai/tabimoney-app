@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="app/static/brand/mascote-128.png" width="112" alt="Mascote do Tabimoney">
+  <img src="app/static/brand/icone.svg" width="96" alt="Logo do Tabimoney">
 </p>
 
 <h1 align="center">Tabimoney</h1>
@@ -130,6 +130,6 @@ publicação, em [Versionamento](docs/versionamento.md).
 
 ## Licença
 
-O código é distribuído sob a [Licença Apache 2.0](LICENSE). A fonte Inter segue a SIL Open Font License
-(`app/static/fonts/LICENSE-Inter.txt`). O nome, o logo e o mascote Tabimoney (`app/static/brand/`) não entram na
-licença do código: em um fork ou versão modificada, use outro nome e outra marca.
+O código é distribuído sob a [Licença Apache 2.0](LICENSE). As fontes Inter e Bricolage Grotesque
+seguem a SIL Open Font License (licenças em `app/static/fonts/`). O nome e o logo Tabimoney (`app/static/brand/`)
+não entram na licença do código: em um fork ou versão modificada, use outro nome e outra marca.

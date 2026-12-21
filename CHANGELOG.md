@@ -11,6 +11,12 @@ base (sempre por migração automática) e o contrato da CLI.
 
 ## [Não lançado]
 
+### Alterado
+- **Logo novo**: um T com chifres de boi, em SVG, no menu, no favicon, nos ícones do Windows e do Mac, no relatório exportado e no manual. O mascote antigo saiu. Os ícones são gerados de um desenho só por `packaging/marca.py`.
+- **Cores e fontes novas**: verde-mata na marca, no botão principal e na linha do patrimônio, fundo levemente esverdeado e Bricolage Grotesque nos títulos e valores grandes (Inter no resto), nos temas claro e escuro, no relatório exportado e no manual.
+- **Tema claro como padrão**: vale para quem nunca escolheu um tema. Quem já escolheu em Configurações › Aparência continua com o seu.
+- **Gráfico de patrimônio**: o boi do logo marca a ponta da linha.
+
 ## [0.22.0] - 2026-11-21
 
 ### Adicionado
