@@ -11,6 +11,8 @@ base (sempre por migração automática) e o contrato da CLI.
 
 ## [Não lançado]
 
+## [0.23.0] - 2026-12-22
+
 ### Alterado
 - **Logo novo**: um T com chifres de boi, em SVG, no menu, no favicon, nos ícones do Windows e do Mac, no relatório exportado e no manual. O mascote antigo saiu. Os ícones são gerados de um desenho só por `packaging/marca.py`.
 - **Cores e fontes novas**: verde-mata na marca, no botão principal e na linha do patrimônio, fundo levemente esverdeado e Bricolage Grotesque nos títulos e valores grandes (Inter no resto), nos temas claro e escuro, no relatório exportado e no manual.
@@ -493,7 +495,8 @@ base (sempre por migração automática) e o contrato da CLI.
 - Carteira com preço médio e rentabilidade pelo método de cotas.
 - Base SQLite local com backup e restauração.
 
-[Não lançado]: https://github.com/Fishcake-Senpai/tabimoney-app/compare/v0.22.0...HEAD
+[Não lançado]: https://github.com/Fishcake-Senpai/tabimoney-app/compare/v0.23.0...HEAD
+[0.23.0]: https://github.com/Fishcake-Senpai/tabimoney-app/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/Fishcake-Senpai/tabimoney-app/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/Fishcake-Senpai/tabimoney-app/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/Fishcake-Senpai/tabimoney-app/compare/v0.19.0...v0.20.0
