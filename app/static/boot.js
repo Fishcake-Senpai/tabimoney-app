@@ -10,7 +10,7 @@
   var discreet = root.dataset.discretoPadrao === "1" ? get("discreto", session) !== "0" : get("discreto") === "1";
   if (discreet) root.setAttribute("data-discreto", "");
   if (get("menu") === "mini") root.setAttribute("data-nav", "mini");
-  var theme = root.dataset.temaPadrao || "escuro";
+  var theme = root.dataset.temaPadrao || "claro";
   if (theme === "sistema") theme = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "claro" : "escuro";
   root.setAttribute("data-theme", theme === "claro" ? "light" : "dark");
 })();

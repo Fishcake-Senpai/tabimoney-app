@@ -381,13 +381,14 @@ def test_menu_recolhido_fica_guardado(page: Page):
     expect(page.locator(".sidebar .nav-text").first).to_be_visible()
 
 
-def test_tema_claro_pelas_configuracoes(page: Page):
+def test_tema_pelas_configuracoes(page: Page):
     page.goto("/configuracoes#aparencia")
-    page.locator("#aparencia label", has_text="Claro").click()
-    expect(_aviso(page)).to_contain_text("Configurações salvas.")
-    expect(page.locator("html")).to_have_attribute("data-theme", "light")
+    expect(page.locator("html")).to_have_attribute("data-theme", "light")  # o padrão
     page.locator("#aparencia label", has_text="Escuro").click()
+    expect(_aviso(page)).to_contain_text("Configurações salvas.")
     expect(page.locator("html")).to_have_attribute("data-theme", "dark")
+    page.locator("#aparencia label", has_text="Claro").click()
+    expect(page.locator("html")).to_have_attribute("data-theme", "light")
 
 
 # ---------------------------------------------------------------- conectar à IA
@@ -700,3 +701,15 @@ def test_imposto_de_renda_cabe_no_celular(page: Page):
         page.goto(caminho)
         expect(page.locator("h1")).to_have_text("Imposto de renda")
         assert page.evaluate("document.documentElement.scrollWidth") <= 390, caminho
+
+
+# ---------------------------------------------------------------- marca
+
+def test_boi_na_ponta_da_linha_do_patrimonio(page: Page):
+    page.goto("/")
+    boi = page.locator("[data-chart='net-worth'] .ponta-marca")
+    expect(boi).to_have_count(1)
+    # inteiro dentro do gráfico, sem cortar na borda
+    caixa, grafico = boi.bounding_box(), page.locator("[data-chart='net-worth'] svg").bounding_box()
+    assert caixa["width"] > 10
+    assert caixa["x"] + caixa["width"] <= grafico["x"] + grafico["width"] and caixa["y"] >= grafico["y"] - 1

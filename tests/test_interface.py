@@ -140,13 +140,13 @@ def test_sincronizar_recusa_voltar_para_fora_do_app(client):
 
 def test_tema_e_modo_discreto_salvos_nas_configuracoes(client):
     token = csrf(client)
-    assert 'data-tema-padrao="escuro"' in client.get("/").text
-    client.post("/configuracoes", data={"csrf_token": token, "secao": "tema", "ui_theme": "claro"})
+    assert 'data-tema-padrao="claro"' in client.get("/").text
+    client.post("/configuracoes", data={"csrf_token": token, "secao": "tema", "ui_theme": "escuro"})
     client.post("/configuracoes", data={"csrf_token": token, "secao": "discreto", "ui_discreet": "on"})
     pagina = client.get("/").text
-    assert 'data-tema-padrao="claro"' in pagina and 'data-discreto-padrao="1"' in pagina
+    assert 'data-tema-padrao="escuro"' in pagina and 'data-discreto-padrao="1"' in pagina
     client.post("/configuracoes", data={"csrf_token": token, "secao": "tema", "ui_theme": "roxo"})
-    assert db.get_setting("ui_theme") == "claro"  # valor desconhecido é ignorado
+    assert db.get_setting("ui_theme") == "escuro"  # valor desconhecido é ignorado
     client.post("/configuracoes", data={"csrf_token": token, "secao": "discreto"})
     assert db.get_setting("ui_discreet") == "0"
 

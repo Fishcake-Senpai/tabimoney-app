@@ -29,7 +29,7 @@ def build(target: Path) -> Path:
     version = re.search(r'__version__\s*=\s*"([^"]+)"', (ROOT / "app" / "__init__.py").read_text(encoding="utf-8")).group(1)
     html = (HERE / "manual.html").read_text(encoding="utf-8")
     html = html.replace("{{VERSAO}}", version)
-    html = re.sub(r'img:([\w.-]+\.png)', lambda m: _image(m.group(1)), html)
+    html = re.sub(r'img:([\w.-]+\.(?:png|svg))', lambda m: _image(m.group(1)), html)
     html = re.sub(r'font:([\w.-]+\.woff2)', lambda m: _data_uri(ROOT / "app" / "static" / "fonts" / m.group(1)), html)
     leftover = re.findall(r'(?:img|font):[\w.-]+', html)
     if leftover:

@@ -1,10 +1,10 @@
 {% extends "base.html" %}
-{% from "_ui.html" import icon, stat, delta_chip, ranges, progress, cat_icon, empty %}
+{% from "_ui.html" import icon, marca, stat, delta_chip, ranges, progress, cat_icon, empty %}
 {% block title %}Início{% endblock %}
 {% block content %}
 {% if not has_data %}
 <section class="welcome">
-  <img src="/static/brand/mascote.png" alt="" width="96" height="96">
+  {{ marca(80) }}
   <h1>Bem-vindo ao Tabimoney</h1>
   <p>Finanças sérias começam com um extrato. Seus dados ficam só neste computador.</p>
   <div class="welcome-steps">
