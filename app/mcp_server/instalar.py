@@ -19,6 +19,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import time
 import tomllib
 from base64 import b64encode
 from datetime import datetime
@@ -83,15 +84,38 @@ def _app_support() -> Path:
     return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
 
 
+_CLAUDE_STORE_CACHE: tuple[str, int, Path | None] | None = None
+
+
+def _claude_store_config() -> Path | None:
+    """Resolve o caminho do Claude Desktop (Microsoft Store) com cache por mtime de Packages."""
+    global _CLAUDE_STORE_CACHE
+    local = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
+    packages = Path(local) / "Packages"
+    try:
+        mtime = packages.stat().st_mtime_ns
+    except OSError:
+        mtime = 0
+    if _CLAUDE_STORE_CACHE is not None and _CLAUDE_STORE_CACHE[0] == local and _CLAUDE_STORE_CACHE[1] == mtime:
+        return _CLAUDE_STORE_CACHE[2]
+    found: Path | None = None
+    if mtime and packages.is_dir():
+        for store in sorted(packages.glob("Claude_*")):
+            folder = store / "LocalCache" / "Roaming" / "Claude"
+            if folder.is_dir():
+                found = folder / "claude_desktop_config.json"
+                break
+    _CLAUDE_STORE_CACHE = (local, mtime, found)
+    return found
+
+
 def arquivo_config(cliente: str) -> Path | None:
     if cliente == "claude-desktop":
         if os.name == "nt":
             # o Claude da Microsoft Store grava numa pasta virtualizada
-            local = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
-            for store in sorted((local / "Packages").glob("Claude_*")):
-                folder = store / "LocalCache" / "Roaming" / "Claude"
-                if folder.is_dir():
-                    return folder / "claude_desktop_config.json"
+            store_cfg = _claude_store_config()
+            if store_cfg is not None:
+                return store_cfg
         return _app_support() / "Claude" / "claude_desktop_config.json"
     if cliente == "cursor":
         return Path.home() / ".cursor" / "mcp.json"

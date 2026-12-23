@@ -15,6 +15,7 @@ from datetime import date, timedelta
 from functools import lru_cache
 from typing import Any
 
+from app import db
 from app.db import rows, transaction
 from app.services.categories import CATEGORY_ICON_CHOICES, INCOME_CATEGORIES, INTERNAL_CATEGORIES
 from app.services.formatting import brl_compact, month_label
@@ -48,19 +49,22 @@ def clean_category(value: str) -> str:
 def category_groups() -> list[tuple[str, list[str]]]:
     """Categorias para as listas suspensas: gastos em ordem alfabética (Outros no fim), receitas e movimentações
     internas. Uma categoria criada entra no lugar dela no alfabeto, não no fim da lista."""
-    used = [r[0] for r in rows(
-        "SELECT DISTINCT COALESCE(user_category, category) FROM cash_transaction WHERE COALESCE(user_category, category) IS NOT NULL"
-    )]
-    used += [r[0] for r in rows("SELECT DISTINCT category FROM category_rule")]
-    used += [r[0] for r in rows("SELECT name FROM category WHERE deleted_at IS NULL")]
-    seen: dict[str, str] = {}
-    for category in BASE_CATEGORIES + used:
-        seen.setdefault(normalize(category), category)
-    names = sorted(seen.values(), key=normalize)
-    internal = [c for c in names if c in INTERNAL_CATEGORIES]
-    income = [c for c in names if c in INCOME_CATEGORIES and c not in ("Outros", "Pix e transferências")]
-    spend = [c for c in names if c not in internal and c not in income and c != "Outros"] + ["Outros"]
-    return [("Gastos", spend), ("Receitas", income), ("Movimentações internas", internal)]
+    def _load() -> list[tuple[str, list[str]]]:
+        used = [r[0] for r in rows(
+            "SELECT DISTINCT COALESCE(user_category, category) FROM cash_transaction WHERE COALESCE(user_category, category) IS NOT NULL"
+        )]
+        used += [r[0] for r in rows("SELECT DISTINCT category FROM category_rule")]
+        used += [r[0] for r in rows("SELECT name FROM category WHERE deleted_at IS NULL")]
+        seen: dict[str, str] = {}
+        for category in BASE_CATEGORIES + used:
+            seen.setdefault(normalize(category), category)
+        names = sorted(seen.values(), key=normalize)
+        internal = [c for c in names if c in INTERNAL_CATEGORIES]
+        income = [c for c in names if c in INCOME_CATEGORIES and c not in ("Outros", "Pix e transferências")]
+        spend = [c for c in names if c not in internal and c not in income and c != "Outros"] + ["Outros"]
+        return [("Gastos", spend), ("Receitas", income), ("Movimentações internas", internal)]
+
+    return [(label, list(items)) for label, items in db.cached("spending_category_groups", _load)]
 
 
 def known_categories() -> list[str]:
@@ -136,7 +140,10 @@ def set_category_icon(name: str, icon: str | None) -> None:
 
 def custom_icons() -> dict[str, str]:
     """Ícone escolhido de cada categoria do usuário, pelo nome."""
-    return {r["name"]: r["icon"] for r in rows("SELECT name, icon FROM category WHERE icon IS NOT NULL AND deleted_at IS NULL")}
+    return dict(db.cached(
+        "spending_custom_icons",
+        lambda: {r["name"]: r["icon"] for r in rows("SELECT name, icon FROM category WHERE icon IS NOT NULL AND deleted_at IS NULL")},
+    ))
 
 
 def _budget_rows(connection=None) -> list[dict[str, Any]]:
@@ -165,15 +172,28 @@ def categories_overview(transactions: list[dict[str, Any]]) -> list[dict[str, An
     """Todas as categorias com quanto uso têm, para a tela de gerenciar categorias."""
     effective = Counter(t["category"] or "Outros" for t in transactions)
     custom = {r["name_key"]: dict(r) for r in rows("SELECT * FROM category WHERE deleted_at IS NULL")}
+    manual_counts: Counter[str] = Counter()
+    for r in rows("SELECT user_category FROM cash_transaction WHERE user_category IS NOT NULL"):
+        manual_counts[normalize(r["user_category"])] += 1
+    rule_counts: Counter[str] = Counter()
+    for r in rows("SELECT category FROM category_rule"):
+        rule_counts[normalize(r["category"])] += 1
+    budget_names: dict[str, list[str]] = defaultdict(list)
+    for b in _budget_rows():
+        for cat in b["cats"]:
+            budget_names[normalize(cat)].append(b["name"])
     output = []
     for name in known_categories():
-        usage = category_usage(name)
-        row = custom.get(normalize(name))
+        key = normalize(name)
+        row = custom.get(key)
+        manual = manual_counts.get(key, 0)
+        rule_n = rule_counts.get(key, 0)
+        b_list = budget_names.get(key, [])
         output.append({
             "name": name, "base": is_base(name), "author": row["author"] if row else None,
             "icon": row["icon"] if row else None,
-            "transactions": effective.get(name, 0), "manual": usage["manual"],
-            "rules": len(usage["rules"]), "budgets": [b["name"] for b in usage["budgets"]], "in_use": usage["in_use"],
+            "transactions": effective.get(name, 0), "manual": manual,
+            "rules": rule_n, "budgets": b_list, "in_use": bool(manual or rule_n or b_list),
         })
     return output
 

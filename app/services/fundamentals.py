@@ -21,6 +21,7 @@ from typing import Any
 
 import httpx
 
+from app import db
 from app.db import rows, set_setting, get_setting, transaction
 from app.providers import cvm
 from app.security import get_secret
@@ -514,44 +515,47 @@ def _latest_prices() -> dict[int, int]:
 
 
 def alerts(instrument_id: int | None = None, include_resolved: bool = False) -> list[dict[str, Any]]:
-    where = ["1 = 1"]
-    params: list[Any] = []
+    def _load_all() -> list[dict[str, Any]]:
+        where = "" if include_resolved else "WHERE a.resolved_at IS NULL "
+        data = [dict(r) for r in rows(
+            "SELECT a.*, i.ticker FROM fundamental_alert a LEFT JOIN instrument i ON i.id = a.instrument_id "
+            f"{where}ORDER BY a.created_at DESC"
+        )]
+        data.sort(key=lambda a: (SEVERITY_ORDER.get(a["severity"], 9), a["ticker"] or ""))
+        return data
+
+    all_alerts = db.cached(("fundamentals_alerts", bool(include_resolved)), _load_all)
     if instrument_id is not None:
-        where.append("a.instrument_id = ?")
-        params.append(instrument_id)
-    if not include_resolved:
-        where.append("a.resolved_at IS NULL")
-    data = [dict(r) for r in rows(
-        "SELECT a.*, i.ticker FROM fundamental_alert a LEFT JOIN instrument i ON i.id = a.instrument_id "
-        f"WHERE {' AND '.join(where)} ORDER BY a.created_at DESC", tuple(params),
-    )]
-    data.sort(key=lambda a: (SEVERITY_ORDER.get(a["severity"], 9), a["ticker"] or ""))
-    return data
+        return [dict(a) for a in all_alerts if a["instrument_id"] == instrument_id]
+    return [dict(a) for a in all_alerts]
 
 
 def reports(instrument_id: int | None = None, limit: int = 20, subject_type: str | None = None,
             report_id: int | None = None) -> list[dict[str, Any]]:
     """Relatórios do mais recente para o mais antigo (o histórico fica guardado: um por período)."""
-    where, params = ["1 = 1"], []
-    if instrument_id is not None:
-        where.append("r.instrument_id = ?")
-        params.append(instrument_id)
-    if subject_type:
-        where.append("r.subject_type = ?")
-        params.append(subject_type)
-    if report_id is not None:
-        where.append("r.id = ?")
-        params.append(report_id)
-    data = [dict(r) for r in rows(
-        f"SELECT r.*, i.ticker FROM analysis_report r LEFT JOIN instrument i ON i.id = r.instrument_id "
-        f"WHERE {' AND '.join(where)} ORDER BY r.created_at DESC, r.id DESC LIMIT ?", tuple(params) + (limit,),
-    )]
-    for r in data:
-        try:
-            r["sources"] = json.loads(r["sources"]) if r["sources"] else []
-        except ValueError:
-            r["sources"] = [r["sources"]]
-    return data
+    def _load() -> list[dict[str, Any]]:
+        where, params = ["1 = 1"], []
+        if instrument_id is not None:
+            where.append("r.instrument_id = ?")
+            params.append(instrument_id)
+        if subject_type:
+            where.append("r.subject_type = ?")
+            params.append(subject_type)
+        if report_id is not None:
+            where.append("r.id = ?")
+            params.append(report_id)
+        data = [dict(r) for r in rows(
+            f"SELECT r.*, i.ticker FROM analysis_report r LEFT JOIN instrument i ON i.id = r.instrument_id "
+            f"WHERE {' AND '.join(where)} ORDER BY r.created_at DESC, r.id DESC LIMIT ?", tuple(params) + (limit,),
+        )]
+        for r in data:
+            try:
+                r["sources"] = json.loads(r["sources"]) if r["sources"] else []
+            except ValueError:
+                r["sources"] = [r["sources"]]
+        return data
+
+    return [dict(r) for r in db.cached(("fundamentals_reports", instrument_id, limit, subject_type, report_id), _load)]
 
 
 def filings(instrument_id: int, limit: int = 8) -> list[dict[str, Any]]:
@@ -607,32 +611,38 @@ def agent_metrics(instrument_id: int) -> list[dict[str, Any]]:
 
 def portfolio_fundamentals(assets: list[dict[str, Any]]) -> dict[str, Any]:
     """Indicadores por empresa e médias da carteira ponderadas pelo valor de cada posição."""
-    rows_out = []
-    for asset in assets:
-        if asset["qty"] <= 0:
-            continue
-        ind = indicators(asset["iid"], asset["close"])
-        if not ind:
-            continue
-        latest_report = reports(asset["iid"], limit=1)
-        rule = [a for a in alerts(asset["iid"])]
-        signal = next((a for a in rule if a["code"].startswith(("barata", "cara"))), None)
-        rows_out.append({
-            "iid": asset["iid"], "ticker": asset["ticker"], "value": asset["value"] or 0, "ind": ind,
-            "report": latest_report[0] if latest_report else None, "alerts": rule, "signal": signal,
-        })
-    total = sum(r["value"] for r in rows_out)
-    weighted: dict[str, float | None] = {}
-    for key in ("pl", "pvp", "dy", "roe", "net_margin", "earnings_growth"):
-        usable = [(r["value"], r["ind"]["values"].get(key)) for r in rows_out if r["ind"]["values"].get(key) is not None]
-        weight = sum(w for w, _ in usable)
-        if key == "pl":
-            # P/L da carteira: valor ÷ lucro proporcional (média harmônica), para não explodir com lucros pequenos
-            earnings = sum(w / v for w, v in usable if v > 0)
-            weighted[key] = weight / earnings if earnings else None
-        else:
-            weighted[key] = sum(w * v for w, v in usable) / weight if weight else None
-    return {"companies": rows_out, "weighted": weighted, "coverage": _div(total, sum(a["value"] or 0 for a in assets))}
+    sig = tuple((a["iid"], a["ticker"], a["qty"], a["close"], a["value"]) for a in assets if a["qty"] > 0)
+    total_assets_val = sum(a["value"] or 0 for a in assets)
+
+    def _compute() -> dict[str, Any]:
+        rows_out = []
+        for asset in assets:
+            if asset["qty"] <= 0:
+                continue
+            ind = indicators(asset["iid"], asset["close"])
+            if not ind:
+                continue
+            latest_report = reports(asset["iid"], limit=1)
+            rule = alerts(asset["iid"])
+            signal = next((a for a in rule if a["code"].startswith(("barata", "cara"))), None)
+            rows_out.append({
+                "iid": asset["iid"], "ticker": asset["ticker"], "value": asset["value"] or 0, "ind": ind,
+                "report": latest_report[0] if latest_report else None, "alerts": rule, "signal": signal,
+            })
+        total = sum(r["value"] for r in rows_out)
+        weighted: dict[str, float | None] = {}
+        for key in ("pl", "pvp", "dy", "roe", "net_margin", "earnings_growth"):
+            usable = [(r["value"], r["ind"]["values"].get(key)) for r in rows_out if r["ind"]["values"].get(key) is not None]
+            weight = sum(w for w, _ in usable)
+            if key == "pl":
+                # P/L da carteira: valor ÷ lucro proporcional (média harmônica), para não explodir com lucros pequenos
+                earnings = sum(w / v for w, v in usable if v > 0)
+                weighted[key] = weight / earnings if earnings else None
+            else:
+                weighted[key] = sum(w * v for w, v in usable) / weight if weight else None
+        return {"companies": rows_out, "weighted": weighted, "coverage": _div(total, total_assets_val)}
+
+    return db.cached(("portfolio_fundamentals", sig, total_assets_val), _compute)
 
 
 # ---------------------------------------------------------------- contrato com o agente

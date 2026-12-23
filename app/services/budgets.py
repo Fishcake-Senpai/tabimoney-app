@@ -15,6 +15,7 @@ import math
 from datetime import date, timedelta
 from typing import Any
 
+from app import db
 from app.db import rows, transaction
 from app.services import spending
 from app.services.formatting import brl
@@ -48,11 +49,14 @@ def _round_up(cents: float, step: int = 5000) -> int:
 # ---------------------------------------------------------------- cadastro
 
 def budgets() -> list[dict[str, Any]]:
-    data = [dict(r) for r in rows("SELECT * FROM budget ORDER BY monthly_limit_cents DESC, name")]
-    for b in data:
-        b["categories"] = json.loads(b["categories"])
-        b["is_total"] = b["categories"] == [TOTAL]
-    return data
+    def _load() -> list[dict[str, Any]]:
+        data = [dict(r) for r in rows("SELECT * FROM budget ORDER BY monthly_limit_cents DESC, name")]
+        for b in data:
+            b["categories"] = json.loads(b["categories"])
+            b["is_total"] = b["categories"] == [TOTAL]
+        return data
+
+    return [{**b, "categories": list(b["categories"])} for b in db.cached("budgets_list", _load)]
 
 
 def save_budget(name: str, categories: list[str], limit_cents: int, alert_pct: float = 0.8,

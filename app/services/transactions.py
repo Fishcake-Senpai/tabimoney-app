@@ -58,19 +58,19 @@ def _clean_note(value: str | None) -> str | None:
 
 def cash_accounts(member: int | None = None) -> list[dict[str, Any]]:
     """Contas bancárias e cartões disponíveis para lançar à mão."""
+    from app import db as _db
+    all_acc = _db.cached(
+        "tx_cash_accounts",
+        lambda: [
+            dict(r) for r in rows(
+                "SELECT id, account_name, account_type, institution, provider, COALESCE(member_id, 1) AS member_id "
+                "FROM financial_account WHERE account_type IN ('BANK', 'CREDIT') ORDER BY account_type, account_name"
+            )
+        ],
+    )
     if member is None:
-        data = rows(
-            "SELECT id, account_name, account_type, institution, provider, COALESCE(member_id, 1) AS member_id "
-            "FROM financial_account WHERE account_type IN ('BANK', 'CREDIT') ORDER BY account_type, account_name"
-        )
-    else:
-        data = rows(
-            "SELECT id, account_name, account_type, institution, provider, COALESCE(member_id, 1) AS member_id "
-            "FROM financial_account WHERE account_type IN ('BANK', 'CREDIT') AND COALESCE(member_id, 1) = ? "
-            "ORDER BY account_type, account_name",
-            (member,),
-        )
-    return [dict(r) for r in data]
+        return [dict(a) for a in all_acc]
+    return [dict(a) for a in all_acc if a["member_id"] == member]
 
 
 def ensure_cash_account(member: int | None = None) -> int:
@@ -251,16 +251,21 @@ def delete_transaction(transaction_id: int) -> dict[str, Any]:
 
 def description_suggestions(query: str = "", limit: int = 20) -> list[str]:
     """Sugestões de descrição a partir do histórico recente de lançamentos."""
+    from app import db as _db
     q = spending.normalize(query)
-    data = rows(
-        "SELECT description, COUNT(*) AS freq, MAX(transaction_date) AS last_date "
-        "FROM cash_transaction WHERE deleted_at IS NULL AND description <> '' "
-        "GROUP BY description ORDER BY freq DESC, last_date DESC LIMIT 200"
+    raw = _db.cached(
+        "tx_description_suggestions",
+        lambda: [
+            str(r["description"]).strip() for r in rows(
+                "SELECT description, COUNT(*) AS freq, MAX(transaction_date) AS last_date "
+                "FROM cash_transaction WHERE deleted_at IS NULL AND description <> '' "
+                "GROUP BY description ORDER BY freq DESC, last_date DESC LIMIT 200"
+            )
+        ],
     )
     seen: set[str] = set()
     output: list[str] = []
-    for r in data:
-        desc = str(r["description"]).strip()
+    for desc in raw:
         norm = spending.normalize(desc)
         if norm in seen:
             continue

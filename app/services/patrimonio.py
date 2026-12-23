@@ -1076,37 +1076,43 @@ def criar_conta_fixa_do_bem(
 
 def summary(member: int | None = None, ref_date: date | None = None) -> dict[str, Any]:
     """Resumo completo de bens físicos para telas, Início e contexto da IA."""
-    assets = list_assets(member=member, include_sold=False, ref_date=ref_date)
-    imoveis = [a for a in assets if a["asset_type"] == "imovel"]
-    veiculos = [a for a in assets if a["asset_type"] == "veiculo"]
-    outros = [a for a in assets if a["asset_type"] == "outro"]
+    def _compute() -> dict[str, Any]:
+        assets = list_assets(member=member, include_sold=False, ref_date=ref_date)
+        imoveis = [a for a in assets if a["asset_type"] == "imovel"]
+        veiculos = [a for a in assets if a["asset_type"] == "veiculo"]
+        outros = [a for a in assets if a["asset_type"] == "outro"]
 
-    total_cents = sum(a["effective_value_cents"] for a in assets)
-    imoveis_cents = sum(a["effective_value_cents"] for a in imoveis)
-    veiculos_cents = sum(a["effective_value_cents"] for a in veiculos)
-    outros_cents = sum(a["effective_value_cents"] for a in outros)
-    aquisicao_cents = sum(int(a.get("acquisition_cents") or 0) for a in assets)
+        total_cents = sum(a["effective_value_cents"] for a in assets)
+        imoveis_cents = sum(a["effective_value_cents"] for a in imoveis)
+        veiculos_cents = sum(a["effective_value_cents"] for a in veiculos)
+        outros_cents = sum(a["effective_value_cents"] for a in outros)
+        aquisicao_cents = sum(int(a.get("acquisition_cents") or 0) for a in assets)
 
-    tax_cents = sum(int(a.get("estimated_annual_tax_cents") or 0) for a in assets)
-    ins_cents = sum(int(a.get("estimated_annual_insurance_cents") or 0) for a in assets)
-    maint_cents = sum(int(a.get("estimated_annual_maintenance_cents") or 0) for a in assets)
-    rent_monthly_cents = sum(int(a.get("estimated_monthly_rent_cents") or 0) for a in imoveis)
+        tax_cents = sum(int(a.get("estimated_annual_tax_cents") or 0) for a in assets)
+        ins_cents = sum(int(a.get("estimated_annual_insurance_cents") or 0) for a in assets)
+        maint_cents = sum(int(a.get("estimated_annual_maintenance_cents") or 0) for a in assets)
+        rent_monthly_cents = sum(int(a.get("estimated_monthly_rent_cents") or 0) for a in imoveis)
 
-    return {
-        "count": len(assets),
-        "total_cents": total_cents,
-        "imoveis_cents": imoveis_cents,
-        "veiculos_cents": veiculos_cents,
-        "outros_cents": outros_cents,
-        "acquisition_cents": aquisicao_cents,
-        "gain_cents": (total_cents - aquisicao_cents) if aquisicao_cents > 0 else None,
-        "estimated_annual_tax_cents": tax_cents,
-        "estimated_annual_insurance_cents": ins_cents,
-        "estimated_annual_maintenance_cents": maint_cents,
-        "estimated_annual_carrying_cents": tax_cents + ins_cents + maint_cents,
-        "estimated_monthly_rent_cents": rent_monthly_cents,
-        "assets": assets,
-        "imoveis": imoveis,
-        "veiculos": veiculos,
-        "outros": outros,
-    }
+        return {
+            "count": len(assets),
+            "total_cents": total_cents,
+            "imoveis_cents": imoveis_cents,
+            "veiculos_cents": veiculos_cents,
+            "outros_cents": outros_cents,
+            "acquisition_cents": aquisicao_cents,
+            "gain_cents": (total_cents - aquisicao_cents) if aquisicao_cents > 0 else None,
+            "estimated_annual_tax_cents": tax_cents,
+            "estimated_annual_insurance_cents": ins_cents,
+            "estimated_annual_maintenance_cents": maint_cents,
+            "estimated_annual_carrying_cents": tax_cents + ins_cents + maint_cents,
+            "estimated_monthly_rent_cents": rent_monthly_cents,
+            "assets": assets,
+            "imoveis": imoveis,
+            "veiculos": veiculos,
+            "outros": outros,
+        }
+
+    if ref_date is not None:
+        return _compute()
+    from app import db as _db
+    return _db.cached(("patrimonio_summary", member, date.today().isoformat()), _compute)
