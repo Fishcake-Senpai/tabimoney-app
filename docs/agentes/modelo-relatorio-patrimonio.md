@@ -1,6 +1,6 @@
 # Modelo de laudo de avaliação patrimonial (campo `relatorio_md`)
 
-Use sempre estas seções para que os laudos fiquem legíveis na tela **Patrimônio** (`/patrimonio`) e comparáveis ao
+Use sempre estas seções para que os laudos fiquem legíveis na tela **Bens** (`/patrimonio`) e comparáveis ao
 longo do tempo. Todos os números devem vir de `patrimonio_simular_avaliacao` (nunca calculados de cabeça).
 
 ## Modelo para Imóvel

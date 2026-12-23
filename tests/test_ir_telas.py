@@ -1,4 +1,4 @@
-"""Telas de Imposto de renda e o bloco de aportes da Previdência: formulários, aviso de regras no sino e o que a
+"""Telas de Imposto de renda e o bloco de aportes da Previdência: formulários, aviso de regras em Revisar e o que a
 estimativa mostra depois de cada cadastro."""
 from __future__ import annotations
 
@@ -117,13 +117,13 @@ def test_pendencia_de_classe_e_prejuizo_anterior(client):
     assert "FII" in pagina and "R$ 40,00" in pagina      # 20% de 200 de lucro em FII
 
 
-def test_aviso_de_regras_desatualizadas_no_sino_e_na_tela(client, monkeypatch):
+def test_aviso_de_regras_desatualizadas_em_revisar_e_na_tela(client, monkeypatch):
     monkeypatch.setattr(parametros, "EXERCICIO_CONFIRMADO", 2020)
-    inicio = client.get("/").text
-    assert "Regras do IR" in inicio and "podem estar desatualizadas" in inicio
+    revisar = client.get("/revisar").text
+    assert "Regras do IR" in revisar and "podem estar desatualizadas" in revisar
     assert 'id="aviso-regras"' in client.get("/imposto-de-renda").text
     monkeypatch.setattr(parametros, "EXERCICIO_CONFIRMADO", 2100)   # versão nova trouxe a revisão: o aviso some
-    assert "Regras do IR" not in client.get("/").text
+    assert "Regras do IR" not in client.get("/revisar").text
 
 
 def test_declaracao_mostra_fichas_com_copiar(client):

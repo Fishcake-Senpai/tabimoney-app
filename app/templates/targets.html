@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_ui.html" import icon, stat, chip, progress, invest_tabs, modal, hint, empty %}
+{% from "_ui.html" import page_tools, icon, stat, chip, progress, invest_tabs, modal, hint, empty %}
 {% block title %}Metas{% endblock %}
 {% block content %}
 {% set t = snap.targets %}
@@ -7,6 +7,7 @@
 <div class="page-head">
   <div><h1>Investimentos</h1></div>
   <div class="actions"><button class="btn" type="button" data-dialog="dlg-metas">{{ icon("pencil") }}Editar metas</button></div>
+  {{ page_tools() }}
 </div>
 {{ invest_tabs("metas") }}
 

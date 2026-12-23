@@ -47,7 +47,7 @@ O que muda:
 
 - As contas de quem não é o titular principal ganham o sufixo “ · Nome” (ex.: “Nubank Cartão · Ana”), então dois
   Nubank não se misturam.
-- O seletor **Casa / cada pessoa** na barra do topo filtra todas as telas.
+- O seletor **Casa / cada pessoa** no menu **Casa** filtra todas as telas.
 - Cada titular pode ter metas de alocação próprias. As metas de gastos são sempre da casa.
 - O Pix entre titulares vira *Transferência entre titulares* e fica fora de receitas e despesas: pelo CPF dos dois
   lados ou, sem CPF, quando a saída de um e a entrada do outro têm o mesmo valor em até um dia.
@@ -109,7 +109,7 @@ Uma saída de conta casa 1 a 1 com uma entrada de mesmo valor:
 Os dois lados viram movimento interno. Assim o salário que cai no Itaú conta como receita uma vez só, e a TED para o
 Nubank não vira despesa nem receita.
 
-A página **Pendências** (o sino da barra do topo) lista as divergências, as transferências próprias sem o outro lado
+A página **Revisar › Pendências** lista as divergências, as transferências próprias sem o outro lado
 (conta não conectada), os avisos dos ativos e, recolhidos, os pares conciliados.
 
 ## Mercado: cotações, Ibovespa e CDI

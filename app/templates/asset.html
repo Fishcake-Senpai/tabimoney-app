@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_ui.html" import icon, stat, delta_chip, chip, badge, ranges, tabs, empty %}
+{% from "_ui.html" import page_tools, icon, stat, delta_chip, chip, badge, ranges, tabs, empty %}
 {% block title %}{{ asset.ticker }}{% endblock %}
 {% set verdict = {'barata': 'ok', 'justa': 'neutral', 'cara': 'warn'} %}
 {% block content %}
@@ -10,6 +10,7 @@
     <h1 class="title-with-icon"><span class="row-icon">{{ asset.ticker[:4] }}</span><span>{{ asset.ticker }}{% if company and company|upper != asset.ticker|upper %} <span class="muted">· {{ (company|title)|replace(' S.a.', ' S.A.')|replace(' S/a', ' S/A') if company.isupper() else company }}</span>{% endif %}</span></h1>
   </div>
   <div class="price-tag"><span class="tabular">{{ asset.close|brl }}</span>{{ chip(asset.day_pct|pct, "up" if asset.day_pct and asset.day_pct > 0 else "down" if asset.day_pct and asset.day_pct < 0 else "") }}</div>
+  {{ page_tools() }}
 </div>
 {% set base = "/ativo/" ~ asset.ticker %}
 {{ tabs([(base, "Visão geral", "visao"), (base ~ "?aba=fundamentos", "Fundamentos", "fundamentos"), (base ~ "?aba=resultados", "Resultados", "resultados"),

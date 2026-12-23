@@ -57,7 +57,7 @@ aplicativo local, que abre no navegador e funciona offline.
 | **Investimentos** | Ações, FIIs, ETFs, renda fixa, previdência e caixinhas; preço médio, proventos e rentabilidade comparada a CDI e Ibovespa. |
 | **Fundamentos** | Demonstrações da CVM, indicadores, avisos automáticos e histórico de teses por ativo. |
 | **Metas** | Reserva de emergência, divisão entre renda fixa e variável, exposição internacional e plano do próximo aporte. |
-| **Imposto de renda** | Estimativa anual, PGBL, imposto da bolsa, deduções de saúde e educação e roteiro da declaração. |
+| **Impostos** | Estimativa anual, PGBL, imposto da bolsa, deduções de saúde e educação e roteiro da declaração. |
 | **IA e automação** | Conecte seu agente, peça análises e deixe as correções e o trabalho repetitivo com ele. |
 
 | Gastos | Investimentos |

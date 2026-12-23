@@ -11,6 +11,17 @@ base (sempre por migração automática) e o contrato da CLI.
 
 ## [Não lançado]
 
+### Alterado
+- **Navegação nova**: seis lugares no menu (Início, Gastos, Investimentos, Bens, Impostos e Revisar). **Patrimônio** agora se chama **Bens**. Os endereços das telas não mudaram.
+- **Revisar** (`/revisar`): reúne o que pede atenção, com abas para pendências, sugestões da IA e análises. O número no menu substitui o sino.
+- **Botão Adicionar** em toda tela: importar arquivo, novo lançamento, conta fixa, bem ou aporte na previdência.
+- **Menu Casa**, no pé do menu lateral: titular, sincronizar, configurações, atualizações e encerrar. A barra do topo saiu.
+- **Menos abas**: em Gastos, **Planejamento** junta orçamento e contas fixas; em Investimentos, **Ativos** junta ações e FIIs, renda fixa e previdência.
+
+### Corrigido
+- Os botões **Novo lançamento** e **Nova conta fixa** não abriam o formulário.
+- Valores longos apareciam cortados com reticências nos cards do celular.
+
 ## [0.23.0] - 2026-12-22
 
 ### Alterado

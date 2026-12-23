@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_ui.html" import marca, icon, chip, badge, progress, gastos_tabs, modal, hint %}
+{% from "_ui.html" import page_tools, marca, icon, chip, badge, progress, gastos_tabs, modal, hint %}
 {% block title %}Orçamento{% endblock %}
 {% set state_badge = {"ok": ("ok", "No ritmo"), "risco": ("warn", "Em risco"), "estourou": ("err", "Estourou")} %}
 {% set action_label = {"criar": "Criar meta", "ajustar": "Ajustar meta", "manter": "Manter", "remover": "Remover meta", "economizar": "Economizar"} %}
@@ -27,6 +27,7 @@
 <div class="page-head">
   <div><h1>Gastos</h1></div>
   <div class="actions"><button class="btn" type="button" data-dialog="dlg-nova-meta">{{ icon("plus") }}Nova meta</button></div>
+  {{ page_tools() }}
 </div>
 {{ gastos_tabs("orcamento") }}
 

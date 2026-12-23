@@ -1,8 +1,8 @@
 {% extends "base.html" %}
-{% from "_ui.html" import icon, stat, delta_chip, chip, invest_tabs, empty %}
+{% from "_ui.html" import page_tools, icon, stat, delta_chip, chip, invest_tabs, empty %}
 {% block title %}Renda fixa{% endblock %}
 {% block content %}
-<div class="page-head"><div><h1>Investimentos</h1></div></div>
+<div class="page-head"><div><h1>Investimentos</h1></div>{{ page_tools() }}</div>
 {{ invest_tabs("renda-fixa") }}
 
 {% if not products %}

@@ -23,7 +23,7 @@
 <div class="notice{% if est.melhor == 'simplificado' and est.tem_fontes %} tone-warn{% endif %}">
   <span class="row-icon">{{ icon("scale") }}</span>
   <div>
-    {% if not est.tem_fontes %}<b>Cadastre sua renda para ver quanto as deduções valem.</b><p><a href="/imposto-de-renda?ano={{ ano }}">Imposto de renda › Estimativa</a></p>
+    {% if not est.tem_fontes %}<b>Cadastre sua renda para ver quanto as deduções valem.</b><p><a href="/imposto-de-renda?ano={{ ano }}">Impostos › Estimativa</a></p>
     {% elif est.melhor == "completo" %}<b>Com estas deduções, o modelo completo é o melhor: {{ est.modelos.completo.devido|brl }} contra {{ est.modelos.simplificado.devido|brl }} no simplificado.</b><p>Cada real dedutível reduz o imposto pela sua faixa.</p>
     {% else %}<b>Por enquanto o simplificado ganha ({{ est.modelos.simplificado.devido|brl }} contra {{ est.modelos.completo.devido|brl }}).</b><p>As deduções só valem no completo, quando passam de {{ est.modelos.simplificado.deducoes|brl }} (o desconto do simplificado). Guarde os comprovantes mesmo assim: no ano em que passar, contam.</p>{% endif %}
   </div>
@@ -118,7 +118,7 @@
       <li>{{ icon("check", "i-sm up") }}<span>Médico, dentista, psicólogo, fisioterapeuta, fonoaudiólogo, terapeuta ocupacional, hospital, exames e plano de saúde, sem limite</span></li>
       <li>{{ icon("check", "i-sm up") }}<span>Escola, faculdade, pós e curso técnico, até {{ ir_params.educacao_limite|brl }} por pessoa</span></li>
       <li>{{ icon("check", "i-sm up") }}<span>Pensão alimentícia por decisão judicial ou escritura</span></li>
-      <li>{{ icon("check", "i-sm up") }}<span>PGBL até 12% da renda tributável (aportes em Investimentos › Previdência)</span></li>
+      <li>{{ icon("check", "i-sm up") }}<span>PGBL até 12% da renda tributável (aportes em Investimentos › Ativos › Previdência)</span></li>
       <li>{{ icon("x", "i-sm down") }}<span>Farmácia (só remédio na conta do hospital), academia, idiomas e cursinho, material e uniforme escolar</span></li>
       <li>{{ icon("x", "i-sm down") }}<span>Despesas reembolsadas pelo plano, de quem não é seu dependente, e o aporte da empresa na previdência</span></li>
     </ul>

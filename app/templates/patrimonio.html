@@ -1,15 +1,16 @@
 {% extends "base.html" %}
-{% from "_ui.html" import icon, stat, badge, chip, modal, empty %}
-{% block title %}Patrimônio{% endblock %}
+{% from "_ui.html" import page_tools, icon, stat, badge, chip, modal, empty %}
+{% block title %}Bens{% endblock %}
 {% block content %}
 <div class="page-head">
   <div>
-    <h1>Patrimônio</h1>
+    <h1>Bens</h1>
     <div class="sub">Imóveis, veículos e bens físicos integrados ao seu patrimônio líquido · avaliações e KPIs pela IA</div>
   </div>
   <div class="actions">
-    <button class="btn btn-primary" type="button" data-dialog="dlg-novo-bem">{{ icon("plus") }}Novo bem</button>
+    <button class="btn" type="button" data-dialog="dlg-novo-bem">{{ icon("plus") }}Novo bem</button>
   </div>
+  {{ page_tools() }}
 </div>
 
 <section class="stats">

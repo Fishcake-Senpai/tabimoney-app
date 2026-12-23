@@ -1,10 +1,11 @@
 {% extends "base.html" %}
-{% from "_ui.html" import icon, badge, hint, empty %}
+{% from "_ui.html" import page_tools, icon, badge, hint, empty %}
 {% block title %}Importar{% endblock %}
 {% set run_status = {'success': ('ok', 'Concluída'), 'partial': ('warn', 'Parcial'), 'running': ('warn', 'Em andamento'), 'failed': ('err', 'Falhou')} %}
 {% block content %}
 <div class="page-head">
   <div><h1>Importar</h1><div class="sub">O formato é detectado sozinho. Importar de novo não duplica.</div></div>
+  {{ page_tools() }}
 </div>
 
 <section class="grid">
