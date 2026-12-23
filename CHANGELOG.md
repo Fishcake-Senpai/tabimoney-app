@@ -21,6 +21,7 @@ base (sempre por migração automática) e o contrato da CLI.
   - **Cache HTTP de assets estáticos e GZip**: `/static/*` e `/favicon.ico` agora usam cache no navegador (com `?v=` imutável para CSS/JS e sem abrir conexão com o banco), mantendo `Cache-Control: no-store` em todas as páginas financeiras; respostas acima de 1 KB são comprimidas com GZip.
   - **JavaScript mais leve no carregamento**: `markMoney()` roda sob demanda quando o modo discreto está desligado, `Intl.NumberFormat` fica em cache e timestamps dos gráficos são pré-calculados.
   - **Testes de regressão de desempenho** em `tests/test_desempenho.py`.
+- **Workflows do Mac no GitHub Actions**: `pytest (mac)` passou a rodar em `macos-15-intel` e o build `mac-apple-silicon` foi separado em `.github/workflows/mac-apple-silicon.yml`, que anexa o zip nativo M1–M4 ao Release automaticamente (ou por disparo manual) sem travar PRs nem lançamentos quando os runners arm64 do GitHub estiverem sem capacidade.
 
 ## [0.23.0] - 2026-12-22
 
