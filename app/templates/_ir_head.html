@@ -1,12 +1,13 @@
 {#- Cabeçalho das telas de Imposto de renda: ano, abas e avisos. Espera ir_tab, ano, anos, ir_alert, ir_projected. -#}
-{% from "_ui.html" import icon, ir_tabs %}
+{% from "_ui.html" import page_tools, icon, ir_tabs %}
 <div class="page-head">
-  <div><h1>Imposto de renda</h1>{% if ir_member_name %}<p class="muted">{{ ir_member_name }} · ano-calendário {{ ano }}, declaração {{ ano + 1 }}</p>{% endif %}</div>
+  <div><h1>Impostos</h1>{% if ir_member_name %}<p class="muted">{{ ir_member_name }} · ano-calendário {{ ano }}, declaração {{ ano + 1 }}</p>{% endif %}</div>
   <div class="actions">
     <nav class="seg" aria-label="Ano">
       {% for y in anos %}<a href="?ano={{ y }}"{% if y == ano %} aria-current="page"{% endif %}>{{ y }}</a>{% endfor %}
     </nav>
   </div>
+  {{ page_tools() }}
 </div>
 {{ ir_tabs(ir_tab, ano) }}
 {% if ir_alert %}
@@ -18,7 +19,7 @@
 {% if ir_house_view %}
 <div class="notice">
   <span class="row-icon">{{ icon("users-round") }}</span>
-  <div><b>O imposto de renda é por pessoa.</b><p>Mostrando {{ ir_member_name }}. Para ver outra pessoa, escolha o titular no seletor do topo.</p></div>
+  <div><b>O imposto de renda é por pessoa.</b><p>Mostrando {{ ir_member_name }}. Para ver outra pessoa, troque o titular no menu Casa.</p></div>
 </div>
 {% endif %}
 {% if ir_projected %}

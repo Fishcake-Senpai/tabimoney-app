@@ -26,7 +26,7 @@ jobs:
         include:
           - os: windows-latest
             nome: windows
-          - os: macos-latest
+          - os: macos-15-intel  # a fila do Apple Silicon às vezes não anda; ele é testado em executaveis.yml, antes da release
             nome: mac
     runs-on: ${{ matrix.os }}
     steps:

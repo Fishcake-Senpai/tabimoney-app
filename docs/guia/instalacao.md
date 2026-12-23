@@ -25,8 +25,8 @@ As duas formas guardam os dados no mesmo lugar e têm as mesmas telas. O execut�
 |---|---|
 | Abrir | Dois cliques no `Tabimoney.exe` ou no atalho. |
 | Reiniciar | Abra de novo: a cópia que estiver aberta é encerrada com segurança e outra sobe. |
-| Atualizar | Use o aviso **Atualizar agora** no sino. Se preferir, substitua o `Tabimoney.exe` pelo novo e abra. |
-| Encerrar | No app, rodapé do menu lateral › **Encerrar**. Fechar a aba do navegador não encerra o servidor. |
+| Atualizar | Use o aviso **Atualizar agora** em **Revisar**. Se preferir, substitua o `Tabimoney.exe` pelo novo e abra. |
+| Encerrar | No app, menu **Casa** › **Encerrar**. Fechar a aba do navegador não encerra o servidor. |
 | Apagar tudo | Encerre o app e apague a pasta `%LOCALAPPDATA%\FinancasPessoais`. |
 
 ## macOS
@@ -44,7 +44,7 @@ As duas formas guardam os dados no mesmo lugar e têm as mesmas telas. O execut�
    - No macOS 14 ou mais antigo: botão direito no app › **Abrir** › **Abrir**.
    - Se o sistema disser que o app “está danificado”, rode no Terminal:
      `xattr -dr com.apple.quarantine /Applications/Tabimoney.app`.
-4. Dois cliques abrem o app no navegador. Clicar de novo reinicia. **Encerrar** fica no rodapé do menu lateral.
+4. Dois cliques abrem o app no navegador. Clicar de novo reinicia. **Encerrar** fica no menu **Casa**, no pé do menu lateral.
 
 No Mac, os dados ficam em `~/Library/Application Support/Tabimoney` e as chaves no **Porta-chaves (Keychain)**. Na
 primeira vez que o app salvar uma chave, o sistema pode pedir permissão: escolha **Sempre Permitir**.
@@ -59,7 +59,7 @@ O servidor MCP usa o mesmo caminho com `mcp` no lugar de `cli`.
 
 ## Atualizar
 
-O app consulta o último Release ao abrir e a cada 12 horas. Quando há versão nova, o sino da barra do topo mostra
+O app consulta o último Release ao abrir e a cada 12 horas. Quando há versão nova, **Revisar** e o Início mostram
 **Atualizar agora** (Windows), **Baixar** (macOS) e **Novidades**. A consulta é um pedido comum à API pública do
 GitHub e não envia dados financeiros.
 
@@ -142,6 +142,6 @@ O resto — testes, arquitetura e build — está em [Desenvolvimento](../desenv
 
 ## Desinstalar
 
-1. Encerre o app pelo menu lateral.
+1. Encerre o app pelo menu **Casa**.
 2. Apague a pasta de dados (`%LOCALAPPDATA%\FinancasPessoais` ou `~/Library/Application Support/Tabimoney`).
 3. Apague o executável e, se quiser, as chaves do Meu Pluggy e da brapi no cofre do sistema.

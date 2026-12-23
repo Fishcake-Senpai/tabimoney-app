@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_ui.html" import icon, hint, modal, cat_icon, badge %}
+{% from "_ui.html" import page_tools, icon, hint, modal, cat_icon, badge %}
 {% block title %}Configurações{% endblock %}
 {% block content %}
 {% set type_labels = {"BANK": "Conta", "CREDIT": "Cartão", "INVESTMENT": "Investimentos"} %}
@@ -9,7 +9,7 @@
                    ("atualizacoes", "Atualizações", "refresh-cw")] %}
 {% set ia_conectados = ia.clientes|selectattr("conectado")|list %}
 
-<div class="page-head"><div><h1>Configurações</h1></div></div>
+<div class="page-head"><div><h1>Configurações</h1></div>{{ page_tools() }}</div>
 
 <div class="settings" data-settings>
   <nav class="set-nav" aria-label="Seções das configurações">
@@ -68,7 +68,7 @@
         <form class="set-row" method="post" action="/configuracoes">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
           <input type="hidden" name="secao" value="discreto">
-          <label class="set-label" for="ui_discreet"><b>Abrir com os valores escondidos</b><small>O olho na barra do topo mostra e esconde os valores a qualquer momento</small></label>
+          <label class="set-label" for="ui_discreet"><b>Abrir com os valores escondidos</b><small>O olho no alto de cada tela mostra e esconde os valores a qualquer momento</small></label>
           <div class="set-actions">
             <input class="switch" type="checkbox" id="ui_discreet" name="ui_discreet" data-autosubmit {% if ui.discreet %}checked{% endif %}>
             <noscript><button class="btn btn-sm" type="submit">Salvar</button></noscript>

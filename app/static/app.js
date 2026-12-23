@@ -782,13 +782,24 @@
       // clique no fundo escuro fecha
       if (evt.target.tagName === "DIALOG" && (evt.target.classList.contains("modal") || evt.target.classList.contains("drawer"))) evt.target.close();
     });
+    // o menu Adicionar leva a um #dlg-... : se a tela já é a aberta, abre o formulário sem recarregar
+    document.addEventListener("click", (evt) => {
+      const link = evt.target.closest('a[href*="#dlg-"]');
+      if (!link || link.pathname !== location.pathname) return;
+      const dialog = document.getElementById(link.hash.slice(1));
+      if (!dialog || dialog.tagName !== "DIALOG") return;
+      evt.preventDefault();
+      const pop = link.closest("[popover]");
+      if (pop) pop.hidePopover();
+      if (!dialog.open) dialog.showModal();
+    });
     // abrir um painel pelo endereço (#dlg-...): links de outras telas levam direto ao detalhe
     const fromHash = location.hash && document.getElementById(location.hash.slice(1));
     if (fromHash && fromHash.tagName === "DIALOG" && !fromHash.open) fromHash.showModal();
   }
 
   /* O popover nativo abre centralizado; aqui ele vai para perto do botão que o abriu, sem sair da tela.
-     data-align="end" alinha pela direita do botão (menus da barra do topo). */
+     data-align="end" alinha pela direita do botão (menu Adicionar e "Mais"). */
   function hints() {
     document.querySelectorAll("[popover]").forEach((pop) => {
       pop.addEventListener("toggle", (evt) => {

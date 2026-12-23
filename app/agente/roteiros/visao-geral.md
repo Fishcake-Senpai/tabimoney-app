@@ -68,12 +68,12 @@ relatório está em `tabimoney://docs/modelo-relatorio-trimestral`, e os exemplo
 
 ## Onde o usuário vê o resultado
 
-- **Investimentos › Ações e FIIs**: fundamentos e avisos (os avisos também no sino, em Pendências).
+- **Investimentos › Ativos**: fundamentos e avisos (os avisos também em Revisar › Pendências).
 - **Página de cada ativo**: a tese de longo prazo, o acompanhamento mais recente e o histórico.
-- **Sugestões**: recomendações do orçamento, mudanças sugeridas na carteira e carteiras-modelo.
+- **Revisar › Sugestões da IA**: recomendações do orçamento, mudanças sugeridas na carteira e carteiras-modelo.
 - **Análises**: todos os relatórios.
 - **Investimentos › Metas**: balanço, plano de aporte e o horizonte do investidor.
-- **Imposto de renda**: estimativa do ano, ações e fundos (DARFs), deduções e o passo a passo da declaração.
+- **Impostos**: estimativa do ano, ações e fundos (DARFs), deduções e o passo a passo da declaração.
 - **Gastos**: resumo do mês, lançamentos e orçamento. Regras e categorias ficam em **Configurações**.
 
 Ao terminar, diga ao usuário onde olhar.

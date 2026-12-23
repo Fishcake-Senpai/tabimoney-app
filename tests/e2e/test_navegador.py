@@ -12,12 +12,15 @@ from datetime import date
 import pytest
 from playwright.sync_api import Page, expect
 
-MENU = [("Início", "/"), ("Gastos", "/contas"), ("Investimentos", "/investimentos"), ("Sugestões", "/recomendacoes"),
-        ("Imposto de renda", "/imposto-de-renda"), ("Configurações", "/configuracoes")]
-ABAS_INVESTIMENTOS = [("Ações e FIIs", "/carteira"), ("Renda fixa", "/renda-fixa"), ("Previdência", "/previdencia"),
-                      ("Proventos", "/rendimentos"), ("Metas", "/metas"), ("Resumo", "/investimentos")]
-ABAS_GASTOS = [("Lançamentos", "/contas/lancamentos"), ("Orçamento", "/contas/orcamento"), ("Resumo", "/contas")]
+MENU = [("Início", "/"), ("Gastos", "/contas"), ("Investimentos", "/investimentos"), ("Bens", "/patrimonio"),
+        ("Impostos", "/imposto-de-renda"), ("Revisar", "/revisar")]
+ABAS_INVESTIMENTOS = [("Ativos", "/carteira"), ("Proventos", "/rendimentos"), ("Metas", "/metas"), ("Resumo", "/investimentos")]
+ABAS_GASTOS = [("Lançamentos", "/contas/lancamentos"), ("Planejamento", "/contas/orcamento"), ("Resumo", "/contas")]
+ABAS_REVISAR = [("Pendências", "/conciliacao"), ("Sugestões da IA", "/recomendacoes"), ("Análises", "/analises"), ("Tudo", "/revisar")]
+SEGUNDO_NIVEL = [("/carteira", "Renda fixa", "/renda-fixa"), ("/renda-fixa", "Previdência", "/previdencia"), ("/previdencia", "Ações e FIIs", "/carteira"),
+                 ("/contas/orcamento", "Contas fixas", "/contas/fixas"), ("/contas/fixas", "Orçamento", "/contas/orcamento")]
 PAGINAS = [c for _, c in MENU] + [c for _, c in ABAS_INVESTIMENTOS + ABAS_GASTOS if c not in {"/investimentos", "/contas"}] + [
+    "/renda-fixa", "/previdencia", "/contas/fixas", "/recomendacoes", "/configuracoes",
     "/conciliacao", "/importar", "/analises", "/ativo/EGIE3", "/contas/gastos/Mercado",
     "/imposto-de-renda/acoes", "/imposto-de-renda/deducoes", "/imposto-de-renda/declaracao"]
 
@@ -28,9 +31,9 @@ def _aviso(page: Page):
 
 
 def _titular(page: Page, nome: str):
-    """Troca a visão pelo menu de titular da barra do topo."""
+    """Troca a visão pelo menu Casa, no pé do menu lateral."""
     page.locator(".member-btn").click()
-    page.locator(".member-switch").get_by_role("button", name=nome).click()
+    page.locator("#pop-casa .member-switch").get_by_role("button", name=nome).click()
 
 
 # ---------------------------------------------------------------- navegação
@@ -44,7 +47,7 @@ def test_menu_abre_todas_as_paginas_sem_erro_de_javascript(page: Page, base_url)
         expect(page.locator("h1")).to_be_visible()
 
 
-def test_abas_de_investimentos_e_de_gastos(page: Page, base_url):
+def test_abas_de_investimentos_gastos_e_revisar(page: Page, base_url):
     page.goto("/investimentos")
     for rotulo, caminho in ABAS_INVESTIMENTOS:
         page.locator("nav.tabs a", has_text=rotulo).click()
@@ -56,6 +59,54 @@ def test_abas_de_investimentos_e_de_gastos(page: Page, base_url):
         page.locator("nav.tabs a", has_text=rotulo).click()
         expect(page).to_have_url(base_url + caminho)
         expect(page.locator(".sidebar a[aria-current=page]")).to_have_text(re.compile("Gastos"))
+    page.goto("/revisar")
+    for rotulo, caminho in ABAS_REVISAR:
+        page.locator("nav.tabs a", has_text=rotulo).click()
+        expect(page).to_have_url(base_url + caminho)
+        expect(page.locator(".sidebar a[aria-current=page]")).to_have_text(re.compile("Revisar"))
+    for origem, rotulo, destino in SEGUNDO_NIVEL:
+        page.goto(origem)
+        page.locator("nav.subtabs a", has_text=rotulo).click()
+        expect(page).to_have_url(base_url + destino)
+
+
+@pytest.mark.parametrize(("item", "caminho", "dialogo"), [
+    ("Importar arquivo", "/importar", None), ("Novo lançamento", "/contas/lancamentos", "#dlg-novo-tx"),
+    ("Nova conta fixa", "/contas/fixas", "#dlg-nova-fixa"), ("Novo bem", "/patrimonio", "#dlg-novo-bem"),
+    ("Aporte na previdência", "/previdencia", "#dlg-aporte"),
+])
+def test_adicionar_abre_o_formulario_certo(page: Page, item, caminho, dialogo):
+    page.goto("/")
+    page.get_by_role("button", name="Adicionar", exact=True).click()
+    page.locator("#pop-add").get_by_role("link", name=item).click()
+    expect(page).to_have_url(re.compile(re.escape(caminho)))
+    if dialogo:
+        expect(page.locator(dialogo)).to_be_visible()
+        # na própria tela, abre de novo sem recarregar
+        page.locator(dialogo).get_by_role("button", name="Fechar").click()
+        page.get_by_role("button", name="Adicionar", exact=True).click()
+        page.locator("#pop-add").get_by_role("link", name=item).click()
+        expect(page.locator(dialogo)).to_be_visible()
+
+
+@pytest.mark.parametrize(("caminho", "botao", "dialogo"), [
+    ("/contas/lancamentos", "Novo lançamento", "#dlg-novo-tx"), ("/contas/fixas", "Nova conta fixa", "#dlg-nova-fixa"),
+])
+def test_botao_da_tela_abre_o_formulario(page: Page, caminho, botao, dialogo):
+    page.goto(caminho)
+    page.locator(".page-head").get_by_role("button", name=botao).click()
+    expect(page.locator(dialogo)).to_be_visible()
+
+
+def test_menu_casa_leva_as_configuracoes(page: Page, base_url):
+    page.goto("/")
+    page.locator(".member-btn").click()
+    menu = page.locator("#pop-casa")
+    expect(menu).to_be_visible()
+    caixa = menu.bounding_box()
+    assert caixa["y"] >= 0 and caixa["y"] + caixa["height"] <= page.viewport_size["height"]
+    menu.get_by_role("link", name="Configurações").click()
+    expect(page).to_have_url(base_url + "/configuracoes")
 
 
 @pytest.mark.parametrize("caminho", ["/", "/investimentos", "/carteira"])
@@ -121,12 +172,12 @@ def test_seletor_de_titular_filtra_e_volta_para_a_casa(page: Page):
     _titular(page, "Marina")
     expect(page).to_have_url(re.compile(r"/contas/lancamentos$"))
     expect(page.locator(".member-btn")).to_contain_text("Marina")
-    expect(page.locator(".member-note")).to_contain_text("Marina")
+    expect(page.locator("#pop-casa .member-note")).to_contain_text("Marina")
     expect(lista).to_contain_text("Carrefour Hiper")
     expect(lista).not_to_contain_text("Supermercado Pão de Açúcar")
 
     _titular(page, "Casa")
-    expect(page.locator(".member-note")).to_have_count(0)
+    expect(page.locator("#pop-casa .member-note")).to_have_count(0)
     expect(lista).to_contain_text("Supermercado Pão de Açúcar")
 
 
@@ -147,12 +198,12 @@ def test_cadastrar_e_excluir_titular(aceitar_confirmacoes: Page):
     novo.get_by_label("Novo titular").fill("Bia")
     novo.get_by_role("button", name="Adicionar titular").click()
     expect(_aviso(page)).to_contain_text("Bia cadastrado(a) como titular.")
-    expect(page.locator(".member-switch button", has_text="Bia")).to_have_count(1)  # dentro do menu fechado
+    expect(page.locator("#pop-casa .member-switch button", has_text="Bia")).to_have_count(1)  # dentro do menu fechado
 
     page.get_by_role("button", name="Editar Bia").click()
     page.get_by_role("button", name="Excluir Bia").click()
     expect(_aviso(page)).to_contain_text("Titular excluído.")
-    expect(page.locator(".member-switch button", has_text="Bia")).to_have_count(0)
+    expect(page.locator("#pop-casa .member-switch button", has_text="Bia")).to_have_count(0)
 
 
 def test_cpf_invalido_mostra_erro(page: Page):
@@ -195,7 +246,8 @@ def test_criar_e_excluir_conexao_pluggy(aceitar_confirmacoes: Page):
 
 def test_sincronizar_sem_internet_avisa_sem_quebrar(page: Page):
     page.goto("/contas")
-    page.get_by_role("button", name="Sincronizar").click()
+    page.locator(".member-btn").click()
+    page.locator("#pop-casa").get_by_role("button", name="Sincronizar").click()
     expect(page).to_have_url(re.compile(r"/contas$"))
     expect(page.locator(".flash-stack .flash").first).to_be_visible()
     expect(page.locator("h1")).to_be_visible()
@@ -451,15 +503,13 @@ def test_interruptor_salva_sozinho(page: Page):
     expect(page.locator("#update_check")).to_be_checked(checked=antes)
 
 
-def test_sino_lista_as_pendencias(page: Page, base_url):
+def test_revisar_leva_as_pendencias(page: Page, base_url):
     page.goto("/")
-    page.get_by_role("button", name=re.compile("^Pendências")).click()
-    menu = page.locator("#pop-inbox")
-    expect(menu).to_be_visible()
-    expect(menu).to_contain_text("na conciliação")
-    menu.get_by_role("link", name="Ver todas as pendências").click()
+    expect(page.locator(".nav-review .count")).to_be_visible()
+    page.locator(".nav-review").click()
+    page.locator(".main .inbox").get_by_role("link", name=re.compile("na conciliação")).click()
     expect(page).to_have_url(base_url + "/conciliacao")
-    expect(page.locator("h1")).to_have_text("Pendências")
+    expect(page.locator("nav.tabs a[aria-current=page]")).to_have_text("Pendências")
 
 
 # ---------------------------------------------------------------- dados em todas as telas
@@ -487,12 +537,13 @@ def test_ver_demonstracao_pelas_configuracoes(aceitar_confirmacoes: Page, base_u
     page.get_by_role("button", name="Novo titular").click()
     page.locator("form[action='/configuracoes/titulares']").get_by_label("Novo titular").fill("Visitante")
     page.get_by_role("button", name="Adicionar titular").click()
-    expect(page.locator(".member-switch")).to_contain_text("Visitante")
+    expect(page.locator("#pop-casa .member-switch")).to_contain_text("Visitante")
     faixa.get_by_role("button", name="Recomeçar").click()
     expect(_aviso(page)).to_contain_text("Demonstração recomeçada")
-    expect(page.locator(".member-switch")).not_to_contain_text("Visitante")
+    expect(page.locator("#pop-casa .member-switch")).not_to_contain_text("Visitante")
 
-    page.get_by_role("button", name="Sincronizar").click()
+    page.locator(".member-btn").click()
+    page.locator("#pop-casa").get_by_role("button", name="Sincronizar").click()
     expect(_aviso(page)).to_contain_text("Na demonstração, sincronizar fica desligado")
 
     faixa.get_by_role("button", name="Sair da demo").click()
@@ -699,7 +750,7 @@ def test_imposto_de_renda_cabe_no_celular(page: Page):
     page.set_viewport_size({"width": 390, "height": 800})
     for caminho in ("/imposto-de-renda", "/imposto-de-renda/acoes", "/imposto-de-renda/deducoes", "/imposto-de-renda/declaracao"):
         page.goto(caminho)
-        expect(page.locator("h1")).to_have_text("Imposto de renda")
+        expect(page.locator("h1")).to_have_text("Impostos")
         assert page.evaluate("document.documentElement.scrollWidth") <= 390, caminho
 
 
@@ -713,3 +764,13 @@ def test_boi_na_ponta_da_linha_do_patrimonio(page: Page):
     caixa, grafico = boi.bounding_box(), page.locator("[data-chart='net-worth'] svg").bounding_box()
     assert caixa["width"] > 10
     assert caixa["x"] + caixa["width"] <= grafico["x"] + grafico["width"] and caixa["y"] >= grafico["y"] - 1
+
+
+@pytest.mark.parametrize("caminho", ["/", "/contas/fixas", "/carteira", "/ativo/EGIE3", "/imposto-de-renda", "/patrimonio"])
+def test_valores_dos_cards_cabem_no_celular(page: Page, caminho):
+    """Número cortado com reticências não serve: "R$ 2.669,…" aparecia assim em telas de 390 px."""
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.goto(caminho)
+    page.evaluate("document.fonts.ready")
+    cortados = page.locator(".stat-value, .kpi-value").evaluate_all("els => els.filter(e => e.scrollWidth > e.clientWidth).map(e => e.textContent)")
+    assert not cortados, f"{caminho}: {cortados}"

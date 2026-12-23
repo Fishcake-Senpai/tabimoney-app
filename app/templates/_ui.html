@@ -136,19 +136,45 @@
 </nav>
 {%- endmacro %}
 
+{#- Segundo nível, dentro de uma aba (ex.: Ativos › Renda fixa). -#}
+{% macro subtabs(items, current, label) -%}
+<nav class="seg subtabs" aria-label="{{ label }}">
+  {% for href, text, key in items %}<a href="{{ href }}"{% if key == current %} aria-current="page"{% endif %}>{{ text }}</a>{% endfor %}
+</nav>
+{%- endmacro %}
+
 {% macro invest_tabs(current) -%}
-{{ tabs([("/investimentos", "Resumo", "resumo"), ("/carteira", "Ações e FIIs", "carteira"), ("/renda-fixa", "Renda fixa", "renda-fixa"),
-         ("/previdencia", "Previdência", "previdencia"), ("/rendimentos", "Proventos", "proventos"), ("/metas", "Metas", "metas")],
-        current, "Investimentos") }}
+{% set ativos = [("/carteira", "Ações e FIIs", "carteira"), ("/renda-fixa", "Renda fixa", "renda-fixa"), ("/previdencia", "Previdência", "previdencia")] %}
+{% set em_ativos = current in ("carteira", "renda-fixa", "previdencia") %}
+{{ tabs([("/investimentos", "Resumo", "resumo"), ("/carteira", "Ativos", "ativos"), ("/rendimentos", "Proventos", "proventos"), ("/metas", "Metas", "metas")],
+        "ativos" if em_ativos else current, "Investimentos") }}
+{% if em_ativos %}{{ subtabs(ativos, current, "Classe de ativo") }}{% endif %}
 {%- endmacro %}
 
 {% macro gastos_tabs(current) -%}
-{{ tabs([("/contas", "Resumo", "resumo"), ("/contas/lancamentos", "Lançamentos", "lancamentos"), ("/contas/fixas", "Contas fixas", "fixas"), ("/contas/orcamento", "Orçamento", "orcamento")],
-        current, "Gastos") }}
+{% set em_plano = current in ("orcamento", "fixas") %}
+{{ tabs([("/contas", "Resumo", "resumo"), ("/contas/lancamentos", "Lançamentos", "lancamentos"), ("/contas/orcamento", "Planejamento", "planejamento")],
+        "planejamento" if em_plano else current, "Gastos") }}
+{% if em_plano %}{{ subtabs([("/contas/orcamento", "Orçamento", "orcamento"), ("/contas/fixas", "Contas fixas", "fixas")], current, "Planejamento") }}{% endif %}
+{%- endmacro %}
+
+{% macro revisar_tabs(current) -%}
+{{ tabs([("/revisar", "Tudo", "tudo"), ("/conciliacao", "Pendências", "pendencias"), ("/recomendacoes", "Sugestões da IA", "sugestoes"), ("/analises", "Análises", "analises")],
+        current, "Revisar") }}
+{%- endmacro %}
+
+{#- O que toda tela tem no canto do cabeçalho: esconder valores e o menu Adicionar (#pop-add, em base.html). -#}
+{% macro page_tools() -%}
+<div class="page-tools">
+  <button class="icon-btn discreet-btn" type="button" data-discreet-toggle aria-label="Esconder valores" title="Esconder valores">
+    <span class="when-off">{{ icon("eye") }}</span><span class="when-on">{{ icon("eye-off") }}</span>
+  </button>
+  <button class="btn btn-primary add-btn" type="button" popovertarget="pop-add" aria-label="Adicionar" title="Adicionar">{{ icon("plus") }}<span class="add-label">Adicionar</span></button>
+</div>
 {%- endmacro %}
 
 {% macro ir_tabs(current, ano) -%}
 {{ tabs([("/imposto-de-renda?ano=" ~ ano, "Estimativa", "estimativa"), ("/imposto-de-renda/acoes?ano=" ~ ano, "Ações e fundos", "acoes"),
          ("/imposto-de-renda/deducoes?ano=" ~ ano, "Deduções", "deducoes"), ("/imposto-de-renda/declaracao?ano=" ~ ano, "Declaração", "declaracao")],
-        current, "Imposto de renda") }}
+        current, "Impostos") }}
 {%- endmacro %}

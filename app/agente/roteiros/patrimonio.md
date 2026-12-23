@@ -94,5 +94,5 @@ Entregue uma resposta objetiva com:
 2. **Principais KPIs:**
    - Imóvel: R$/m², Rental Yield bruto, Cap Rate líquido, IPTU/custos anuais, spread vs. CDI líquido e peso no patrimônio.
    - Veículo: FIPE consenso, IPVA estimado, seguro, depreciação anual e **TCO mensal**.
-3. **Lembrete prático:** avise que o laudo completo está em **Patrimônio** (`/patrimonio`) e que lá ele pode clicar em um
+3. **Lembrete prático:** avise que o laudo completo está em **Bens** (`/patrimonio`) e que lá ele pode clicar em um
    botão para transformar o IPTU/IPVA/Seguro em **Conta Fixa** anual.

@@ -1,8 +1,10 @@
-"""A interface do revamp 0.14: formatação, ícones de categoria, barra do topo, aparência e as abas novas.
+"""A interface do revamp 0.14: formatação, ícones de categoria, menus, aparência e as abas novas.
 
 Estilos e componentes: app/static/style.css e app/templates/_ui.html.
 """
 from __future__ import annotations
+
+import re
 
 from datetime import date, datetime, timedelta, timezone
 
@@ -92,18 +94,82 @@ def test_icone_escolhido_aparece_nas_configuracoes(client):
     assert "#i-coffee" in client.get("/configuracoes").text
 
 
-# ---------------------------------------------------------------- barra do topo
+# ---------------------------------------------------------------- menu Casa, Adicionar e Revisar
 
-def test_barra_do_topo_tem_titular_olho_sincronizar_sino_e_importar(client):
+def _trecho(pagina: str, inicio: str, fim: str) -> str:
+    return pagina.split(inicio, 1)[1].split(fim, 1)[0]
+
+
+def test_menu_casa_reune_titular_sincronizar_configuracoes_e_atualizacoes(client):
     from app.services import household
 
     household.add_member("Ana")
-    pagina = client.get("/").text
-    assert 'class="member-switch"' in pagina
-    assert "data-discreet-toggle" in pagina
-    assert 'action="/sincronizar"' in pagina
-    assert 'popovertarget="pop-inbox"' in pagina
-    assert 'href="/importar"' in pagina
+    pagina = client.get("/contas").text
+    assert 'popovertarget="pop-casa"' in pagina
+    for menu in (_trecho(pagina, 'id="pop-casa"', 'id="pop-add"'), _trecho(pagina, 'id="pop-more"', "</body>")):  # computador e celular
+        assert 'class="member-switch"' in menu and "Ana" in menu
+        assert 'action="/sincronizar"' in menu and 'href="/configuracoes"' in menu and "Atualizações" in menu
+    assert 'class="topbar"' not in pagina
+
+
+def test_toda_tela_tem_o_olho_e_o_botao_adicionar(client):
+    client.post("/demo/entrar", data={"csrf_token": csrf(client)})
+    for rota in ("/", "/contas", "/contas/lancamentos", "/contas/fixas", "/contas/orcamento", "/contas/gastos/Mercado", "/investimentos",
+                 "/carteira", "/renda-fixa", "/previdencia", "/rendimentos", "/metas", "/ativo/EGIE3", "/patrimonio", "/imposto-de-renda",
+                 "/revisar", "/conciliacao", "/recomendacoes", "/analises", "/importar", "/configuracoes"):
+        cabecalho = _trecho(client.get(rota).text, 'class="page-head"', "Adicionar</span>")
+        assert "data-discreet-toggle" in cabecalho and 'popovertarget="pop-add"' in cabecalho, rota
+
+
+def test_adicionar_abre_formularios_que_existem(client):
+    client.post("/demo/entrar", data={"csrf_token": csrf(client)})
+    menu = _trecho(client.get("/").text, 'id="pop-add"', "</div>\n  </div>")
+    destinos = re.findall(r'<a [^>]*href="([^"]+)"', menu)
+    assert len(destinos) == 5 and "/importar" in destinos
+    for destino in destinos:
+        rota, _, dialogo = destino.partition("#")
+        assert not dialogo or f'id="{dialogo}"' in client.get(rota).text, destino
+
+
+def test_todo_botao_de_formulario_aponta_para_um_que_existe(client):
+    """Pega o botão que não faz nada: "Novo lançamento" e "Nova conta fixa" apontavam para um id sem o prefixo dlg-."""
+    from fastapi.routing import APIRoute
+
+    from app.main import app
+
+    client.post("/demo/entrar", data={"csrf_token": csrf(client)})
+    rotas = [r.path for r in app.routes if isinstance(r, APIRoute) and "GET" in r.methods and "{" not in r.path
+             and not r.path.startswith("/csv/") and r.path != "/favicon.ico"]
+    for rota in [*rotas, "/ativo/EGIE3", "/contas/gastos/Mercado"]:
+        pagina = client.get(rota).text
+        for alvo in set(re.findall(r'data-dialog="([^"]+)"', pagina)):
+            assert f'id="{alvo}"' in pagina, f"{rota}: {alvo}"
+
+
+def test_revisar_lista_o_mesmo_que_o_inicio_e_leva_a_cada_item(client):
+    client.post("/demo/entrar", data={"csrf_token": csrf(client)})
+    itens = r'class="inbox-item[^"]*" href="([^"]+)"'
+    revisar = re.findall(itens, client.get("/revisar").text)
+    assert revisar and revisar == re.findall(itens, client.get("/").text)
+    assert "/conciliacao" in revisar and "/recomendacoes" in revisar
+
+
+def test_revisar_vazio_diz_que_esta_em_dia(client):
+    pagina = client.get("/revisar").text
+    assert "Tudo em dia." in pagina and "Nada pede sua atenção agora." in pagina
+
+
+@pytest.mark.parametrize(("rota", "aba", "segundo"), [
+    ("/contas/orcamento", "Planejamento", "Orçamento"), ("/contas/fixas", "Planejamento", "Contas fixas"),
+    ("/carteira", "Ativos", "Ações e FIIs"), ("/renda-fixa", "Ativos", "Renda fixa"), ("/previdencia", "Ativos", "Previdência"),
+    ("/conciliacao", "Pendências", None), ("/recomendacoes", "Sugestões da IA", None), ("/analises", "Análises", None),
+])
+def test_abas_marcam_onde_a_pessoa_esta(client, rota, aba, segundo):
+    pagina = client.get(rota).text
+    atual = r'aria-current="page">([^<]+)</a>'
+    assert re.findall(atual, _trecho(pagina, 'class="tabs"', "</nav>")) == [aba]
+    if segundo:
+        assert re.findall(atual, _trecho(pagina, "subtabs", "</nav>")) == [segundo]
 
 
 def test_sino_conta_as_sugestoes_da_ia_e_leva_para_elas(client):
@@ -241,18 +307,18 @@ def test_abas_do_ativo(client, aba):
 def test_pendencias_reune_conciliacao_e_avisos(client):
     client.post("/demo/entrar", data={"csrf_token": csrf(client)})
     pagina = client.get("/conciliacao").text
-    assert "<h1>Pendências</h1>" in pagina and 'id="avisos"' in pagina and "Transferências sem par" in pagina
+    assert "<h1>Revisar</h1>" in pagina and 'id="avisos"' in pagina and "Transferências sem par" in pagina
 
 
-def test_menu_tem_cinco_destinos_e_o_celular_quatro(client, dados_exemplo):
+def test_menu_tem_seis_destinos_e_o_celular_quatro(client, dados_exemplo):
     pagina = client.get("/").text
     principal = pagina.split('aria-label="Principal"', 1)[1].split("</nav>", 1)[0]
-    rotulos = ("Início", "Gastos", "Investimentos", "Patrimônio", "Sugestões", "Imposto de renda")
-    assert [rotulo for rotulo in rotulos if rotulo in principal] == list(rotulos)
-    assert principal.count("<a ") == 6
+    rotulos = ["Início", "Gastos", "Investimentos", "Bens", "Impostos", "Revisar"]
+    assert re.findall(r'class="nav-text">([^<]+)', principal) == rotulos
     celular = pagina.split('aria-label="Principal no celular"', 1)[1].split("</nav>", 1)[0]
-    assert celular.count("<a ") == 4 and "Imposto de renda" not in celular
-    assert 'href="/imposto-de-renda"' in pagina.split('id="pop-more"', 1)[1]  # no celular, fica em "Mais"
+    assert celular.count("<a ") == 4 and "Impostos" not in celular and "Bens" not in celular
+    mais = pagina.split('id="pop-more"', 1)[1]
+    assert 'href="/imposto-de-renda"' in mais and 'href="/patrimonio"' in mais  # no celular, ficam em "Mais"
 
 
 def test_nenhuma_pagina_usa_style_inline(client, dados_exemplo):

@@ -438,7 +438,7 @@ def registrar_aporte(product_key: str, data: str, valor_cents: int, pagador: str
         raise ValueError("Informe o valor do aporte.")
     plano = next((p for p in planos() if p["product_key"] == product_key), None)
     if not plano:
-        raise ValueError("Plano não encontrado. Registre antes um saldo do plano em Investimentos › Previdência.")
+        raise ValueError("Plano não encontrado. Registre antes um saldo do plano em Investimentos › Ativos › Previdência.")
     try:
         inicio = date.fromisoformat(data)
     except ValueError as exc:

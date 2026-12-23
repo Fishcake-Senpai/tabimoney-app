@@ -357,7 +357,7 @@ reais. Regras e fontes: `app/services/ir/parametros.py`; guia do usuário no rep
 - **Parâmetros por ano** (`app/services/ir/parametros.py`): tabelas mensal e anual, redutor da Lei 15.270,
   desconto simplificado, dependente, educação, INSS, retenção de dividendos e IRPFM, cada ano com a fonte e o que
   falta confirmar. A partir de abril de um ano, se a declaração daquele ano ainda não foi conferida
-  (`EXERCICIO_CONFIRMADO`), `ir_contexto` traz `aviso_regras` e o app mostra o aviso no sino até uma versão nova
+  (`EXERCICIO_CONFIRMADO`), `ir_contexto` traz `aviso_regras` e o app mostra o aviso em Revisar até uma versão nova
   revisar os parâmetros.
 - **Bolsa** (`ir_acoes`): preço médio por titular, juntando as corretoras; grupos comum (15%), day trade (20%) e
   FII/Fiagro (20%); isenção das ações e units com vendas de ações até R$ 20 mil no mês (day trade conta no limite);

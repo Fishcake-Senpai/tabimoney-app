@@ -1,9 +1,9 @@
 # Imposto de renda
 
-A área de **Imposto de renda** ajuda a estimar o imposto do ano, apurar a bolsa, organizar deduções e preencher a
+A área de **Impostos** ajuda a estimar o imposto do ano, apurar a bolsa, organizar deduções e preencher a
 declaração. Ela é uma ferramenta de apoio: não substitui o programa da Receita nem a conferência dos informes.
 
-O IR é **por pessoa**: use o seletor de titular no topo. Cada ano-calendário tem o seu conjunto de regras, limites e
+O IR é **por pessoa**: use o seletor de titular no menu **Casa**. Cada ano-calendário tem o seu conjunto de regras, limites e
 fontes.
 
 ![Tela de imposto de renda](../imagens/imposto-de-renda.png)
@@ -110,8 +110,8 @@ Todos os números da Receita ficam em `app/services/ir/parametros.py`, por ano-c
 O app cobre as regras de **2025** e **2026**, incluindo a Lei 15.270/2025 (isenção mensal até R$ 5 mil, redutor
 anual, retenção de dividendos e tributação mínima de altas rendas).
 
-A partir de abril, se a declaração daquele ano ainda não foi conferida com a publicação oficial, o app avisa no
-sino e nas telas do IR que as regras podem estar desatualizadas. O aviso some quando uma versão nova revisa os
+A partir de abril, se a declaração daquele ano ainda não foi conferida com a publicação oficial, o app avisa em
+Revisar e nas telas do IR que as regras podem estar desatualizadas. O aviso some quando uma versão nova revisa os
 parâmetros (`EXERCICIO_CONFIRMADO`).
 
 Fontes principais:

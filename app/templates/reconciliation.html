@@ -1,13 +1,15 @@
 {% extends "base.html" %}
-{% from "_ui.html" import icon, chip, badge, hint, empty %}
+{% from "_ui.html" import page_tools, revisar_tabs, icon, chip, badge, hint, empty %}
 {% block title %}Pendências{% endblock %}
 {% set run_status = {'success': ('ok', 'Concluída'), 'partial': ('warn', 'Parcial'), 'running': ('warn', 'Em andamento'), 'failed': ('err', 'Falhou')} %}
 {% block content %}
 {% set divergent = (position_alerts|selectattr('status', 'equalto', 'DIVERGENT')|list|length) + (bank_alerts|selectattr('status', 'equalto', 'DIVERGENT')|list|length) %}
 {% set to_check = position_alerts|length + bank_alerts|length %}
 <div class="page-head">
-  <div><h1>Pendências</h1><div class="sub">{% if to_check or fund_alerts or transfer_orphans %}O que pede um olhar seu, em um lugar só.{% else %}Tudo em dia.{% endif %}</div></div>
+  <div><h1>Revisar</h1><div class="sub">{% if to_check or fund_alerts or transfer_orphans %}O que pede um olhar seu, em um lugar só.{% else %}Tudo em dia.{% endif %}</div></div>
+  {{ page_tools() }}
 </div>
+{{ revisar_tabs("pendencias") }}
 
 <section class="grid">
   <article class="card card-flush span-8">

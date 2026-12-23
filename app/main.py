@@ -337,7 +337,7 @@ def _household_view(request: Request) -> dict[str, object] | None:
 
 
 def _inbox() -> dict[str, object]:
-    """O sino da barra do topo: o que pede atenção, com o link de onde resolver."""
+    """O número do menu Revisar: o que pede atenção, com o link de onde resolver."""
     def _load() -> dict[str, object]:
         items: list[dict[str, str]] = []
         count = 0
@@ -491,7 +491,7 @@ def overview(request: Request):
 
 
 def _attention(budget: dict, kpis: dict) -> list[dict[str, str]]:
-    """Bloco "Pede sua atenção" do Início: as pendências do sino e o que está fora do ritmo agora."""
+    """Bloco "Pede sua atenção" do Início e a lista de Revisar: as pendências e o que está fora do ritmo agora."""
     items = list(_inbox()["items"])
     if budget["items"] and budget["at_risk"]:
         items.append({"icon": "wallet", "tone": "warn", "href": "/contas/orcamento",
@@ -708,6 +708,14 @@ def save_region(request: Request, csrf_token: str = Form(...), ticker: str = For
     except ValueError as exc:
         _flash(request, "error", str(exc))
     return _redirect(request, "/metas#exposicao")
+
+
+@app.get("/revisar", response_class=HTMLResponse)
+def review_page(request: Request):
+    """Tudo o que pede um olhar: a mesma lista do Início, com o caminho para resolver cada item."""
+    book = analytics.get_book(_member(request))
+    budget = budgets.status(analytics.cash_transactions())  # as metas de gastos são da casa
+    return _page(request, "review.html", attention=_attention(budget, book.portfolio_kpis(book.assets())))
 
 
 @app.get("/recomendacoes", response_class=HTMLResponse)
@@ -1472,7 +1480,7 @@ def delete_attachment(
 
 @app.get("/contas/fixas", response_class=HTMLResponse)
 def recurring_page(request: Request, mes: str = ""):
-    """Gastos › Contas fixas: recorrências com baixa automática no extrato."""
+    """Gastos › Planejamento › Contas fixas: recorrências com baixa automática no extrato."""
     member = _member(request)
     schedule = recurring.month_schedule(mes or None, member=member)
     return _page(
@@ -1569,7 +1577,7 @@ def match_recurring_route(request: Request, csrf_token: str = Form(...)):
 
 @app.get("/contas/orcamento", response_class=HTMLResponse)
 def budget_page(request: Request):
-    """Gastos › Orçamento: metas de gasto do mês, sugestões da IA e edição em diálogo."""
+    """Gastos › Planejamento: metas de gasto do mês, sugestões da IA e edição em diálogo."""
     member = _member(request)
     house = _household_transactions(member, analytics.cash_transactions(member=member))
     return _page(
@@ -1928,7 +1936,7 @@ def check_update(request: Request, csrf_token: str = Form(...)):
     if summary["error"]:
         _flash(request, "warning", f"Não deu para verificar agora: {summary['error']}.")
     elif summary["outdated"]:
-        _flash(request, "success", f"Tem versão nova: Tabimoney {info['version']}. O aviso aparece no topo da página.")
+        _flash(request, "success", f"Tem versão nova: Tabimoney {info['version']}. O aviso aparece no Início e em Revisar.")
     else:
         _flash(request, "success", f"Você está na versão mais recente ({summary['current']}).")
     return _redirect(request, "/configuracoes#atualizacoes")
@@ -2210,7 +2218,7 @@ def upload_quotes(request: Request, csrf_token: str = Form(...), file: UploadFil
 
 @app.post("/sincronizar")
 def sync_everything(request: Request, csrf_token: str = Form(...), back: str = Form("/")):
-    """O botão da barra do topo: Open Finance (se houver banco conectado) e depois o mercado."""
+    """O Sincronizar do menu Casa: Open Finance (se houver banco conectado) e depois o mercado."""
     _check_csrf(request, csrf_token)
     back = _local_path(back, "/")
     if blocked := _demo_blocked(request, "sincronizar", back):
@@ -2547,7 +2555,7 @@ def patrimonio_conta_fixa_route(
     _check_csrf(request, csrf_token)
     try:
         rec = patrimonio.criar_conta_fixa_do_bem(asset_id, kind=kind, frequency=frequency, author="usuario")
-        _flash(request, "success", f"Conta fixa '{rec['description']}' criada em Gastos › Contas fixas.")
+        _flash(request, "success", f"Conta fixa '{rec['description']}' criada em Gastos › Planejamento › Contas fixas.")
     except ValueError as exc:
         _flash(request, "error", str(exc))
     return _redirect(request, f"/patrimonio?bem={asset_id}")
