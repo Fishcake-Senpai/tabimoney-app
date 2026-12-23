@@ -11,6 +11,8 @@ base (sempre por migração automática) e o contrato da CLI.
 
 ## [Não lançado]
 
+## [0.23.1] - 2026-12-23
+
 ### Alterado
 - **Desempenho na troca de telas (backend, banco e navegador)**:
   - **Cache em memória versionado entre requisições (`db.cached`)**: mantém `Book`, lançamentos, configurações, conciliação, sino de pendências, titulares, metas, orçamento, patrimônio e fundamentos prontos em memória entre navegações, com invalidação imediata em qualquer escrita local (`db.transaction()`, `db.session()`, restauração) ou externa (MCP/CLI via assinatura do arquivo e `-wal`) e na virada do dia.
@@ -504,7 +506,8 @@ base (sempre por migração automática) e o contrato da CLI.
 - Carteira com preço médio e rentabilidade pelo método de cotas.
 - Base SQLite local com backup e restauração.
 
-[Não lançado]: https://github.com/Fishcake-Senpai/tabimoney-app/compare/v0.23.0...HEAD
+[Não lançado]: https://github.com/Fishcake-Senpai/tabimoney-app/compare/v0.23.1...HEAD
+[0.23.1]: https://github.com/Fishcake-Senpai/tabimoney-app/compare/v0.23.0...v0.23.1
 [0.23.0]: https://github.com/Fishcake-Senpai/tabimoney-app/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/Fishcake-Senpai/tabimoney-app/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/Fishcake-Senpai/tabimoney-app/compare/v0.20.0...v0.21.0
