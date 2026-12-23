@@ -1,11 +1,11 @@
 <!doctype html>
-{% from "_ui.html" import icon %}
+{% from "_ui.html" import icon, marca %}
 <html lang="pt-BR" data-tema-padrao="{{ ui.theme }}" data-discreto-padrao="{{ '1' if ui.discreet else '0' }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="{{ 'light dark' if ui.theme != 'escuro' else 'dark' }}">
-  <meta name="theme-color" content="{{ '#f6f8f7' if ui.theme == 'claro' else '#0b0f0e' }}">
+  <meta name="theme-color" content="{{ '#f3f6f1' if ui.theme == 'claro' else '#0b110e' }}">
   <meta name="application-name" content="Tabimoney">
   <meta name="description" content="Tabimoney — finanças sérias (mais ou menos).">
   <title>{% block title %}Início{% endblock %} · Tabimoney</title>
@@ -15,6 +15,7 @@
   <link rel="apple-touch-icon" href="/static/brand/apple-touch-icon.png">
   <link rel="manifest" href="/static/brand/site.webmanifest">
   <link rel="preload" href="/static/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/static/fonts/bricolage-latin.woff2" as="font" type="font/woff2" crossorigin>
   <script src="/static/boot.js"></script>
   <link rel="stylesheet" href="/static/style.css">
   <script src="/static/app.js" defer></script>
@@ -38,8 +39,8 @@
 <div class="shell">
   <aside class="sidebar">
     <a class="brand" href="/" aria-label="Tabimoney — início">
-      <img class="brand-mascot" src="/static/brand/mascote-128.png" alt="" width="34" height="34">
-      <span class="wordmark">Tabi<em>money</em></span>
+      {{ marca(28) }}
+      <span class="wordmark">Tabimoney</span>
     </a>
     <nav class="nav" aria-label="Principal">
       {% for key, href, label, ico in menu %}
@@ -65,7 +66,7 @@
 
   <div class="main-col">
     <header class="topbar">
-      <a class="topbar-brand" href="/" aria-label="Tabimoney — início"><img src="/static/brand/mascote-128.png" alt="" width="30" height="30"></a>
+      <a class="topbar-brand" href="/" aria-label="Tabimoney — início">{{ marca(28) }}</a>
       <div class="topbar-spacer"></div>
       {% if view %}
       <button class="member-btn{% if view.current is not none %} is-member{% endif %}" type="button" popovertarget="pop-member" title="De quem são os números">
@@ -100,7 +101,7 @@
         <div class="pop-title">Pede sua atenção</div>
         {% if update %}
         <div class="update-banner" role="status">
-          <img src="/static/brand/mascote-128.png" alt="" width="32" height="32">
+          {{ marca(28) }}
           <div class="update-text">
             <b>Tabimoney {{ update.version }} disponível</b>
             <small>Você está na {{ update.current }}.

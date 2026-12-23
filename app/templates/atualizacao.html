@@ -1,4 +1,5 @@
 <!doctype html>
+{% from "_ui.html" import marca %}
 <html lang="pt-BR" data-tema-padrao="{{ ui.theme }}">
 <head>
   <meta charset="utf-8">
@@ -14,7 +15,7 @@
 {# A página consulta /atualizacao/estado a cada segundo (app.js › updateProgress). No meio, o servidor que a serviu
    encerra e quem responde depois é a versão nova, ou a antiga se a atualização foi desfeita. #}
 <main class="closed update-page" data-update-progress data-estado="{{ state.estado or '' }}" data-de="{{ state.de or '' }}" data-para="{{ state.para or '' }}">
-  <img src="/static/brand/mascote-128.png" alt="" width="96" height="96">
+  {{ marca(80) }}
   {% if state.estado and state.estado not in ("concluida", "revertida", "falhou") %}
   <h1 data-update-title>Atualizando para a {{ state.para }}</h1>
   <p class="muted" data-update-sub>Não feche esta aba. Leva cerca de um minuto.</p>

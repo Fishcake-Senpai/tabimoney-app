@@ -5,6 +5,11 @@
 <svg class="i{% if cls %} {{ cls }}{% endif %}" aria-hidden="true"><use href="/static/icons.svg#i-{{ name }}"></use></svg>
 {%- endmacro %}
 
+{#- Símbolo da marca (app/static/brand/simbolo.svg) na cor do tema. -#}
+{% macro marca(size=32, cls="") -%}
+<svg class="marca{% if cls %} {{ cls }}{% endif %}" viewBox="0 0 64 64" width="{{ size }}" height="{{ size }}" aria-hidden="true"><use href="/static/brand/simbolo.svg#simbolo"></use></svg>
+{%- endmacro %}
+
 {#- Número herói: um por tela. value já formatado (use brl_hero para centavos apagados). -#}
 {% macro hero(label, value, icon_name=None) -%}
 <div class="hero">

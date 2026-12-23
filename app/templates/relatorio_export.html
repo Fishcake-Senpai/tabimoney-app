@@ -20,37 +20,37 @@
 <style nonce="{{ nonce }}">
 {{ fontes }}
 :root {
-  --brand: #22d489; --brand-soft: rgba(34, 212, 137, 0.12); --brand-line: rgba(34, 212, 137, 0.3); --brand-text: #22d489;
-  --page: #0b0f0e; --surface: #111715; --surface-2: #161e1b; --surface-3: #1d2724;
+  --brand: #cbebd8; --brand-soft: rgba(203, 235, 216, 0.1); --brand-line: rgba(203, 235, 216, 0.28); --brand-text: #cbebd8;
+  --page: #0b110e; --surface: #151d18; --surface-2: #1c2620; --surface-3: #29352d;
   --border: rgba(255, 255, 255, 0.07); --border-strong: rgba(255, 255, 255, 0.13);
-  --text: #eef2f0; --text-2: #c9d2ce; --muted: #7f8c87;
-  --up: #22d489; --down: #f26b6b; --warn: #f5b942; --up-soft: rgba(34, 212, 137, 0.12); --down-soft: rgba(242, 107, 107, 0.13);
-  --warn-soft: rgba(245, 185, 66, 0.13); --neutral-soft: rgba(148, 163, 159, 0.13);
-  --bar: #8a9893; --s2: #6ea8ff; --s4: #a78bfa; --s5: #7f8c87; --grid: rgba(255, 255, 255, 0.06); --axis: rgba(255, 255, 255, 0.14);
-  --tip: #1d2724; --radius: 16px; --glow: rgba(34, 212, 137, 0.18);
+  --text: #f1f4f2; --text-2: #c0c9c3; --muted: #9ba59f;
+  --up: #45cf8e; --down: #ff8a78; --warn: #e9b44c; --up-soft: rgba(69, 207, 142, 0.13); --down-soft: rgba(255, 138, 120, 0.14);
+  --warn-soft: rgba(233, 180, 76, 0.14); --neutral-soft: rgba(148, 163, 159, 0.13);
+  --bar: #6f7f75; --s2: #6ea8ff; --s4: #a78bfa; --s5: #6f7f75; --grid: rgba(255, 255, 255, 0.06); --axis: rgba(255, 255, 255, 0.14);
+  --tip: #29352d; --radius: 16px; --glow: rgba(203, 235, 216, 0.12);
   color-scheme: dark;
 }
 @media (prefers-color-scheme: light) {
   :root:not([data-theme="dark"]) {
-    --brand-soft: rgba(0, 160, 98, 0.1); --brand-line: rgba(0, 160, 98, 0.3); --brand-text: #0a8a56;
-    --page: #f4f6f5; --surface: #ffffff; --surface-2: #f0f3f1; --surface-3: #e4e9e6;
+    --brand: #0e5c3f; --brand-soft: rgba(14, 92, 63, 0.09); --brand-line: rgba(14, 92, 63, 0.3); --brand-text: #0e5c3f;
+    --page: #f3f6f1; --surface: #ffffff; --surface-2: #e9eee7; --surface-3: #dbe3d8;
     --border: rgba(15, 26, 22, 0.09); --border-strong: rgba(15, 26, 22, 0.16);
-    --text: #0f1a16; --text-2: #3b4944; --muted: #69766f;
-    --up: #0a8f5a; --down: #d23f3f; --warn: #a86c12; --up-soft: rgba(10, 143, 90, 0.1); --down-soft: rgba(210, 63, 63, 0.1);
-    --warn-soft: rgba(168, 108, 18, 0.12); --neutral-soft: rgba(15, 26, 22, 0.06);
-    --bar: #9aa8a2; --s2: #3b7ddd; --s4: #8b6fe0; --s5: #9aa8a2; --grid: rgba(15, 26, 22, 0.08); --axis: rgba(15, 26, 22, 0.2); --tip: #0f1a16;
-    --glow: rgba(0, 160, 98, 0.14); color-scheme: light;
+    --text: #131614; --text-2: #414944; --muted: #5c645f;
+    --up: #08764a; --down: #b93a2b; --warn: #8a5a00; --up-soft: rgba(8, 118, 74, 0.1); --down-soft: rgba(185, 58, 43, 0.09);
+    --warn-soft: rgba(138, 90, 0, 0.11); --neutral-soft: rgba(15, 26, 22, 0.06);
+    --bar: #a3b5a8; --s2: #3b7ddd; --s4: #8b6fe0; --s5: #a3b5a8; --grid: rgba(15, 26, 22, 0.08); --axis: rgba(15, 26, 22, 0.2); --tip: #131614;
+    --glow: rgba(14, 92, 63, 0.12); color-scheme: light;
   }
 }
 :root[data-theme="light"] {
-  --brand-soft: rgba(0, 160, 98, 0.1); --brand-line: rgba(0, 160, 98, 0.3); --brand-text: #0a8a56;
-  --page: #f4f6f5; --surface: #ffffff; --surface-2: #f0f3f1; --surface-3: #e4e9e6;
+  --brand: #0e5c3f; --brand-soft: rgba(14, 92, 63, 0.09); --brand-line: rgba(14, 92, 63, 0.3); --brand-text: #0e5c3f;
+  --page: #f3f6f1; --surface: #ffffff; --surface-2: #e9eee7; --surface-3: #dbe3d8;
   --border: rgba(15, 26, 22, 0.09); --border-strong: rgba(15, 26, 22, 0.16);
-  --text: #0f1a16; --text-2: #3b4944; --muted: #69766f;
-  --up: #0a8f5a; --down: #d23f3f; --warn: #a86c12; --up-soft: rgba(10, 143, 90, 0.1); --down-soft: rgba(210, 63, 63, 0.1);
-  --warn-soft: rgba(168, 108, 18, 0.12); --neutral-soft: rgba(15, 26, 22, 0.06);
-  --bar: #9aa8a2; --s2: #3b7ddd; --s4: #8b6fe0; --s5: #9aa8a2; --grid: rgba(15, 26, 22, 0.08); --axis: rgba(15, 26, 22, 0.2); --tip: #0f1a16;
-  --glow: rgba(0, 160, 98, 0.14); color-scheme: light;
+  --text: #131614; --text-2: #414944; --muted: #5c645f;
+  --up: #08764a; --down: #b93a2b; --warn: #8a5a00; --up-soft: rgba(8, 118, 74, 0.1); --down-soft: rgba(185, 58, 43, 0.09);
+  --warn-soft: rgba(138, 90, 0, 0.11); --neutral-soft: rgba(15, 26, 22, 0.06);
+  --bar: #a3b5a8; --s2: #3b7ddd; --s4: #8b6fe0; --s5: #a3b5a8; --grid: rgba(15, 26, 22, 0.08); --axis: rgba(15, 26, 22, 0.2); --tip: #131614;
+  --glow: rgba(14, 92, 63, 0.12); color-scheme: light;
 }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; scroll-padding-top: 76px; -webkit-text-size-adjust: 100%; }
@@ -70,13 +70,12 @@ b, strong { font-weight: 650; }
 .cover .wrap { padding-top: 36px; padding-bottom: 64px; }
 .brand { display: flex; align-items: center; gap: 12px; margin-bottom: 36px; }
 .brand img { width: 40px; height: 40px; }
-.wordmark { font-weight: 800; font-size: 20px; letter-spacing: -0.03em; }
-.wordmark em { font-style: normal; color: var(--brand); }
+.wordmark { font-family: "Bricolage Grotesque", "Inter", sans-serif; font-weight: 700; font-size: 21px; letter-spacing: -0.02em; }
 .tagline { display: block; color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
 .eyebrow { display: inline-flex; align-items: center; gap: 8px; color: var(--brand-text); background: var(--brand-soft);
   border: 1px solid var(--brand-line); font-size: 11.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
   padding: 4px 12px; border-radius: 99px; }
-h1 { font-size: clamp(34px, 6vw, 56px); line-height: 1.02; letter-spacing: -0.045em; margin: 16px 0 14px; font-weight: 800; }
+h1 { font-family: "Bricolage Grotesque", "Inter", sans-serif; font-size: clamp(34px, 6vw, 56px); line-height: 1.02; letter-spacing: -0.045em; margin: 16px 0 14px; font-weight: 800; }
 .lead { font-size: 18px; color: var(--text-2); max-width: 640px; margin: 0 0 22px; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip { display: inline-flex; align-items: center; gap: 7px; background: var(--surface); border: 1px solid var(--border);
@@ -307,8 +306,8 @@ footer .wrap { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; j
 <header class="cover">
   <div class="wrap">
     <div class="brand">
-      <img src="{{ mascote }}" alt="">
-      <div><span class="wordmark">Tabi<em>money</em></span><span class="tagline">Finanças sérias (mais ou menos)</span></div>
+      <img src="{{ marca }}" alt="">
+      <div><span class="wordmark">Tabimoney</span><span class="tagline">Finanças sérias (mais ou menos)</span></div>
     </div>
     <span class="eyebrow">{{ p.subtitulo }}</span>
     <h1>{{ p.titulo }}</h1>
@@ -352,7 +351,7 @@ footer .wrap { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; j
   {% if d.resumo|length > 1 %}
   <section>
     <div class="card summary">
-      <img src="{{ mascote }}" alt="">
+      <img src="{{ marca }}" alt="">
       <div>{% for frase in d.resumo %}<p>{{ frase }}</p>{% endfor %}</div>
     </div>
   </section>

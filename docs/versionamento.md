@@ -132,6 +132,6 @@ Antes de um release ou de tornar um fork público:
   as tags `vX.Y.Z` existirem. Confira também os links relativos de `docs/README.md` e do README.
 - **Documentação para quem baixa:** requisitos, como abrir, como atualizar, como conectar o Open Finance e o aviso
   de que os dados ficam só na máquina.
-- **Fonte e marca:** a Inter é distribuída sob a SIL Open Font License (`app/static/fonts/LICENSE-Inter.txt`).
-  A marca Tabimoney (`app/static/brand/`) é do autor e fica fora da licença; o manual de marca (`manual_marca/`)
+- **Fonte e marca:** a Inter e a Bricolage Grotesque são distribuídas sob a SIL Open Font License (licenças em
+  `app/static/fonts/`). Os ícones do app saem de `app/static/brand/simbolo.svg` com `packaging/marca.py`. A marca Tabimoney (`app/static/brand/`) é do autor e fica fora da licença; o manual de marca (`manual_marca/`)
   não é versionado.

@@ -1,16 +1,18 @@
 <!doctype html>
-<html lang="pt-BR">
+{% from "_ui.html" import marca %}
+<html lang="pt-BR" data-tema-padrao="{{ ui.theme }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="dark">
+  <meta name="color-scheme" content="light dark">
   <title>Encerrado · Tabimoney</title>
   <link rel="icon" href="/favicon.ico" sizes="any">
+  <script src="/static/boot.js"></script>
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
 <main class="closed">
-  <img src="/static/brand/mascote-128.png" alt="" width="96" height="96">
+  {{ marca(80) }}
   <h1>Tabimoney encerrado</h1>
   <p class="muted">Seus dados continuam salvos neste computador. Para abrir de novo, clique no Tabimoney.</p>
   <p class="muted">Pode fechar esta aba.</p>

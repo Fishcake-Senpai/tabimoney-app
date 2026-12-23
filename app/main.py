@@ -258,13 +258,13 @@ def _update_result(request: Request) -> list[dict[str, str]]:
     return [{"kind": notice[0], "text": notice[1]}] if notice else []
 
 
-UI_THEMES = ("escuro", "claro", "sistema")
+UI_THEMES = ("claro", "escuro", "sistema")
 
 
 def _ui_prefs() -> dict[str, object]:
     """Aparência (Configurações › Aparência): tema e se o app abre com os valores escondidos."""
-    theme = db.get_setting("ui_theme", "escuro")
-    return {"theme": theme if theme in UI_THEMES else "escuro", "discreet": db.get_setting("ui_discreet", "0") == "1"}
+    theme = db.get_setting("ui_theme", "claro")
+    return {"theme": theme if theme in UI_THEMES else "claro", "discreet": db.get_setting("ui_discreet", "0") == "1"}
 
 
 def _render(request: Request, template: str, **context):
