@@ -9,7 +9,8 @@
   const MONTHS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 
   // ---------------------------------------------------------------- formatação
-  const nf = (digits) => new Intl.NumberFormat("pt-BR", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  const _nfCache = {};
+  const nf = (digits) => _nfCache[digits] || (_nfCache[digits] = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: digits, maximumFractionDigits: digits }));
   const money = (cents) => "R$ " + nf(2).format(cents / 100);
   const moneyShort = (cents) => {
     const v = Math.abs(cents / 100), sign = cents < 0 ? "−" : "";
@@ -188,8 +189,9 @@
     // série só positiva nunca desenha eixo negativo
     const ticks = niceTicks(cfg.zeroBased && lo >= 0 ? 0 : lo >= 0 ? Math.max(0, lo - pad) : lo - pad, hi + pad, 4);
     const y0 = ticks[0], y1 = ticks[ticks.length - 1];
-    const t0 = toTime(dates[0]), t1 = toTime(dates[dates.length - 1]) || t0 + 1;
-    const x = (i) => m.l + (t1 === t0 ? iw / 2 : ((toTime(dates[i]) - t0) / (t1 - t0)) * iw);
+    const times = dates.map(toTime);
+    const t0 = times[0], t1 = times[times.length - 1] || t0 + 1;
+    const x = (i) => m.l + (t1 === t0 ? iw / 2 : ((times[i] - t0) / (t1 - t0)) * iw);
     const y = (v) => m.t + ih - ((v - y0) / (y1 - y0)) * ih;
 
     container.replaceChildren();
@@ -248,7 +250,7 @@
       const px = ((evt.clientX - box.left) / box.width) * W;
       const t = t0 + ((px - m.l) / iw) * (t1 - t0);
       let i = 0, best = Infinity;
-      dates.forEach((d, j) => { const dist = Math.abs(toTime(d) - t); if (dist < best) { best = dist; i = j; } });
+      for (let j = 0; j < times.length; j++) { const dist = Math.abs(times[j] - t); if (dist < best) { best = dist; i = j; } }
       hover.setAttribute("visibility", "visible");
       cross.setAttribute("x1", x(i)); cross.setAttribute("x2", x(i));
       series.forEach((s, k) => {
@@ -360,7 +362,7 @@
     const viewControl = card && card.querySelector(".seg[data-view]");
     let current = control ? (control.querySelector("[aria-pressed=true]") || {}).dataset?.range || "12M" : "ALL";
     let view = viewControl ? (viewControl.querySelector("[aria-pressed=true]") || {}).dataset?.value : null;
-    const redraw = () => { render(current, view); markMoney(chartEl); };
+    const redraw = () => { render(current, view); if (discreet()) markMoney(chartEl); };
     chartEl._redraw = redraw;
     if (control) {
       control.addEventListener("click", (evt) => {
@@ -831,6 +833,7 @@
     document.querySelectorAll("[data-discreet-toggle]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const on = !discreet();
+        if (on) markMoney();
         root.toggleAttribute("data-discreto", on);
         store("discreto", on ? "1" : "0");
         store("discreto", on ? "1" : "0", true);
@@ -1161,7 +1164,7 @@
       const fn = charts[node.dataset.chart];
       if (fn) fn(node);
     });
-    markMoney();
+    if (discreet()) markMoney();
     // trocar a categoria de um lançamento envia o formulário da linha
     document.querySelectorAll("select[data-autosubmit]").forEach((select) => {
       select.addEventListener("change", () => select.form && select.form.requestSubmit());

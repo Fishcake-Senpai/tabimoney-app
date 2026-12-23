@@ -19,6 +19,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
+from app import db
 from app.db import get_setting, rows, set_setting, transaction
 from app.services.formatting import brl
 
@@ -93,11 +94,14 @@ def auto_region(ticker: str, asset_class: str | None) -> str:
 
 
 def regions() -> dict[int, dict[str, Any]]:
-    return {
-        int(r["id"]): {"ticker": r["ticker"], "region": r["region"] or auto_region(r["ticker"], r["asset_class"]),
-                       "manual": r["region"] is not None}
-        for r in rows("SELECT id, ticker, asset_class, region FROM instrument")
-    }
+    def _load() -> dict[int, dict[str, Any]]:
+        return {
+            int(r["id"]): {"ticker": r["ticker"], "region": r["region"] or auto_region(r["ticker"], r["asset_class"]),
+                           "manual": r["region"] is not None}
+            for r in rows("SELECT id, ticker, asset_class, region FROM instrument")
+        }
+
+    return {k: dict(v) for k, v in db.cached("targets_regions", _load).items()}
 
 
 def set_region(ticker: str, region: str | None) -> None:

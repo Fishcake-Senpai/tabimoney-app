@@ -5,11 +5,12 @@ import os
 import shutil
 import sqlite3
 import sys
+import threading
 from contextlib import contextmanager
 from contextvars import ContextVar
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
-from typing import Iterator
+from typing import Callable, Iterator, TypeVar
 
 import sqlcipher3
 
@@ -54,6 +55,83 @@ _database_override: ContextVar[Path | None] = ContextVar("database_override", de
 # reabrir/fechar a base (com PRAGMAs e wipe de memória) dezenas de vezes por página.
 _scoped_conns: ContextVar[dict[str, sqlcipher3.Connection] | None] = ContextVar("scoped_conns", default=None)
 _scoped_cache: ContextVar[dict[object, object] | None] = ContextVar("scoped_cache", default=None)
+
+# Cache entre requisições, versionado por (caminho da base, geração de escrita local, stat do arquivo/.wal, dia).
+# Evita reabrir SQLCipher e recalcular Book/conciliação/lançamentos a cada troca de página quando nada mudou,
+# e invalida na hora tanto em escritas deste processo quanto em alterações externas (servidor MCP ou CLI).
+_T = TypeVar("_T")
+_data_cache_lock = threading.RLock()
+_write_gen: dict[str, int] = {}
+_data_cache: dict[str, tuple[tuple[object, ...], dict[object, object]]] = {}
+_MAX_CACHED_DBS = 8
+
+
+def _db_key(path: Path | None = None) -> str:
+    return str((path or database_path()).resolve())
+
+
+def _file_sig(path: Path) -> tuple[int, int]:
+    try:
+        st = path.stat()
+        return (st.st_mtime_ns, st.st_size)
+    except OSError:
+        return (0, 0)
+
+
+def data_stamp(path: Path | None = None) -> tuple[object, ...]:
+    """Assinatura barata do estado atual da base (invalida em escrita local, escrita externa ou virada do dia)."""
+    db_path = (path or database_path()).resolve()
+    key = str(db_path)
+    wal_path = Path(str(db_path) + "-wal")
+    with _data_cache_lock:
+        gen = _write_gen.get(key, 0)
+    return (key, gen, _file_sig(db_path), _file_sig(wal_path), date.today().isoformat())
+
+
+def invalidate_data_cache(path: Path | None = None) -> None:
+    """Invalida o cache entre requisições para `path` (ou para todas as bases se None)."""
+    clear_scope_cache()
+    with _data_cache_lock:
+        if path is None:
+            for k in list(_write_gen):
+                _write_gen[k] = _write_gen.get(k, 0) + 1
+            _data_cache.clear()
+            return
+        key = _db_key(path)
+        _write_gen[key] = _write_gen.get(key, 0) + 1
+        _data_cache.pop(key, None)
+
+
+def cached(key: object, loader: Callable[[], _T], path: Path | None = None) -> _T:
+    """Lê do cache versionado entre requisições; se `db.rows` foi substituído em teste, usa só o cache do escopo."""
+    if rows is not _ORIG_ROWS:
+        sc = _scoped_cache.get()
+        if sc is not None and key in sc:
+            return sc[key]  # type: ignore[return-value]
+        value = loader()
+        if sc is not None:
+            sc[key] = value
+        return value
+    stamp = data_stamp(path)
+    db_key = stamp[0]
+    with _data_cache_lock:
+        entry = _data_cache.get(db_key)  # type: ignore[arg-type]
+        if entry is not None and entry[0] == stamp and key in entry[1]:
+            return entry[1][key]  # type: ignore[return-value]
+    value = loader()
+    # Só grava no cache se o estado da base não mudou durante o cálculo (evita corrida com escrita paralela).
+    if data_stamp(path) == stamp:
+        with _data_cache_lock:
+            entry = _data_cache.get(db_key)  # type: ignore[arg-type]
+            if entry is None or entry[0] != stamp:
+                if len(_data_cache) >= _MAX_CACHED_DBS and db_key not in _data_cache:
+                    _data_cache.pop(next(iter(_data_cache)))
+                bucket: dict[object, object] = {}
+                _data_cache[db_key] = (stamp, bucket)  # type: ignore[index]
+            else:
+                bucket = entry[1]
+            bucket[key] = value
+    return value
 
 
 def database_path() -> Path:
@@ -139,9 +217,12 @@ def _acquire(path: Path | None = None) -> tuple[sqlcipher3.Connection, bool]:
 @contextmanager
 def session(path: Path | None = None) -> Iterator[sqlcipher3.Connection]:
     connection, should_close = _acquire(path)
+    changes_before = connection.total_changes
     try:
         yield connection
     finally:
+        if connection.total_changes != changes_before:
+            invalidate_data_cache(path)
         if should_close:
             connection.close()
 
@@ -152,7 +233,7 @@ def transaction(path: Path | None = None) -> Iterator[sqlcipher3.Connection]:
     try:
         yield connection
         connection.commit()
-        clear_scope_cache()
+        invalidate_data_cache(path)
     except Exception:
         connection.rollback()
         raise
@@ -193,14 +274,18 @@ def init_db() -> None:
             (db_crypto.CRYPTO_PROFILE,),
         )
         connection.commit()
+    invalidate_data_cache()
+
+
+def _all_settings() -> dict[str, str]:
+    return cached(
+        "app_settings",
+        lambda: {str(r["key"]): str(r["value"]) for r in rows("SELECT key, value FROM app_setting")},
+    )
 
 
 def get_setting(key: str, default: str = "") -> str:
-    with session() as connection:
-        row = connection.execute(
-            "SELECT value FROM app_setting WHERE key = ?", (key,)
-        ).fetchone()
-    return row["value"] if row else default
+    return _all_settings().get(key, default)
 
 
 def set_setting(key: str, value: str) -> None:
@@ -355,6 +440,7 @@ def restore_database(uploaded_bytes: bytes) -> Path:
         db_crypto.remove_sidecars(database_path())
         prepared.replace(database_path())
         db_crypto.invalidate(database_path())
+        invalidate_data_cache(database_path())
         if prepared != candidate:
             prepared.unlink(missing_ok=True)
         candidate.unlink(missing_ok=True)
@@ -376,8 +462,12 @@ def restore_file(backup: Path) -> None:
     finally:
         prepared.unlink(missing_ok=True)
     db_crypto.invalidate(database_path())
+    invalidate_data_cache(database_path())
 
 
 def rows(query: str, parameters: tuple[object, ...] = ()) -> list[sqlcipher3.Row]:
     with session() as connection:
         return connection.execute(query, parameters).fetchall()
+
+
+_ORIG_ROWS = rows
