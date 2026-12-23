@@ -11,6 +11,15 @@ base (sempre por migração automática) e o contrato da CLI.
 
 ## [Não lançado]
 
+### Alterado
+- **Desempenho na troca de telas (backend, banco e navegador)**:
+  - **Cache em memória versionado entre requisições (`db.cached`)**: mantém `Book`, lançamentos, configurações, conciliação, sino de pendências, titulares, metas, orçamento, patrimônio e fundamentos prontos em memória entre navegações, com invalidação imediata em qualquer escrita local (`db.transaction()`, `db.session()`, restauração) ou externa (MCP/CLI via assinatura do arquivo e `-wal`) e na virada do dia.
+  - **Cálculo de carteira e patrimônio mais rápido**: `Book.series()` reescrita com cursores lineares (`O(dias + eventos)`), `Book.twr()` com busca binária, `Book.net_worth_today()` em `/patrimonio` sem montar a série histórica inteira, e `PRAGMA cache_size = -16000` (16 MB).
+  - **Fim de N+1 e I/O repetido em Configurações**: `spending.categories_overview()` reduzida de ~75 queries para 3; busca do Claude Desktop (Microsoft Store) cacheada por `mtime` da pasta `Packages`; modo demo não varre mais arquivos locais de IA.
+  - **Cache HTTP de assets estáticos e GZip**: `/static/*` e `/favicon.ico` agora usam cache no navegador (com `?v=` imutável para CSS/JS e sem abrir conexão com o banco), mantendo `Cache-Control: no-store` em todas as páginas financeiras; respostas acima de 1 KB são comprimidas com GZip.
+  - **JavaScript mais leve no carregamento**: `markMoney()` roda sob demanda quando o modo discreto está desligado, `Intl.NumberFormat` fica em cache e timestamps dos gráficos são pré-calculados.
+  - **Testes de regressão de desempenho** em `tests/test_desempenho.py`.
+
 ## [0.23.0] - 2026-12-22
 
 ### Alterado

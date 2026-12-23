@@ -23,6 +23,7 @@ import secrets
 from typing import Any
 from uuid import UUID
 
+from app import db
 from app.db import get_setting, rows, set_setting, transaction
 from app.services.spending import normalize
 
@@ -84,13 +85,16 @@ class Documents:
 # ---------------------------------------------------------------- titulares
 
 def members() -> list[dict[str, Any]]:
-    data = rows(
-        "SELECT m.id, m.name, m.document_hash IS NOT NULL AS has_document, "
-        "(SELECT COUNT(*) FROM pluggy_item i WHERE i.member_id = m.id) AS items, "
-        "(SELECT COUNT(*) FROM financial_account a WHERE COALESCE(a.member_id, 1) = m.id) AS accounts "
-        "FROM household_member m ORDER BY m.id"
-    )
-    return [{**dict(r), "has_document": bool(r["has_document"]), "is_primary": r["id"] == PRIMARY_ID} for r in data]
+    def _load() -> list[dict[str, Any]]:
+        data = rows(
+            "SELECT m.id, m.name, m.document_hash IS NOT NULL AS has_document, "
+            "(SELECT COUNT(*) FROM pluggy_item i WHERE i.member_id = m.id) AS items, "
+            "(SELECT COUNT(*) FROM financial_account a WHERE COALESCE(a.member_id, 1) = m.id) AS accounts "
+            "FROM household_member m ORDER BY m.id"
+        )
+        return [{**dict(r), "has_document": bool(r["has_document"]), "is_primary": r["id"] == PRIMARY_ID} for r in data]
+
+    return [dict(m) for m in db.cached("household_members", _load)]
 
 
 def member(member_id: int | None) -> dict[str, Any] | None:
@@ -101,7 +105,7 @@ def member(member_id: int | None) -> dict[str, Any] | None:
 
 def is_shared() -> bool:
     """Mais de um titular: as telas mostram o seletor e a visão da casa."""
-    return bool(rows("SELECT 1 FROM household_member WHERE id <> ? LIMIT 1", (PRIMARY_ID,)))
+    return len(members()) > 1
 
 
 def resolve(value: object) -> int | None:

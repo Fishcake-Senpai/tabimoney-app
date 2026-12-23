@@ -109,6 +109,7 @@ def build() -> Path:
         db.set_setting(BUILT_KEY, _stamp())
     db.close_scoped_connections()
     os.replace(temporary, target)
+    db.invalidate_data_cache(target)
     return target
 
 

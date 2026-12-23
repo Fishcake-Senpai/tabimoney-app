@@ -16,6 +16,7 @@ from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, Red
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.middleware.gzip import GZipMiddleware
 from starlette.middleware.sessions import SessionMiddleware
 
 from app import db, db_crypto, demo
@@ -67,7 +68,13 @@ class LocalOnlyMiddleware(BaseHTTPMiddleware):
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Referrer-Policy"] = "no-referrer"
-        response.headers["Cache-Control"] = "no-store"
+        path = request.url.path
+        if path.startswith("/static/") or path == "/favicon.ico":
+            response.headers["Cache-Control"] = (
+                "public, max-age=31536000, immutable" if request.query_params.get("v") else "public, max-age=3600"
+            )
+        else:
+            response.headers["Cache-Control"] = "no-store"
         return response
 
 
@@ -121,6 +128,9 @@ class DemoMiddleware(BaseHTTPMiddleware):
     Também abre um escopo de conexão SQLCipher por requisição para manter o page cache quente."""
 
     async def dispatch(self, request: Request, call_next):
+        path = request.url.path
+        if path.startswith("/static/") or path == "/favicon.ico":
+            return await call_next(request)
         with db.connection_scope():
             if not request.session.get("demo"):
                 return await call_next(request)
@@ -129,6 +139,7 @@ class DemoMiddleware(BaseHTTPMiddleware):
 
 
 app = FastAPI(title="Tabimoney", version=__version__, docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
+app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=4)
 app.add_middleware(LocalOnlyMiddleware)
 app.add_middleware(DemoMiddleware)  # por dentro da sessão: precisa do cookie já lido
 app.add_middleware(
@@ -293,17 +304,14 @@ def _secret_configured(key: str) -> str:
 
 
 def _nav_counts() -> dict[str, int]:
-    cache = db.scope_cache()
-    if cache is not None and "nav_counts" in cache:
-        return cache["nav_counts"]  # type: ignore[return-value]
-    pending = db.rows(
-        "SELECT (SELECT COUNT(*) FROM v_position_reconciliation WHERE status = 'DIVERGENT') "
-        "+ (SELECT COUNT(*) FROM v_bank_balance_reconciliation WHERE status = 'DIVERGENT') AS n"
-    )
-    res = {"pending": int(pending[0]["n"]) if pending else 0}
-    if cache is not None:
-        cache["nav_counts"] = res
-    return res
+    def _load() -> dict[str, int]:
+        pending = db.rows(
+            "SELECT (SELECT COUNT(*) FROM v_position_reconciliation WHERE status = 'DIVERGENT') "
+            "+ (SELECT COUNT(*) FROM v_bank_balance_reconciliation WHERE status = 'DIVERGENT') AS n"
+        )
+        return {"pending": int(pending[0]["n"]) if pending else 0}
+
+    return dict(db.cached("nav_counts", _load))
 
 
 def _member(request: Request) -> int | None:
@@ -330,45 +338,48 @@ def _household_view(request: Request) -> dict[str, object] | None:
 
 def _inbox() -> dict[str, object]:
     """O sino da barra do topo: o que pede atenção, com o link de onde resolver."""
-    cache = db.scope_cache()
-    if cache is not None and "inbox" in cache:
-        return cache["inbox"]  # type: ignore[return-value]
-    items: list[dict[str, str]] = []
-    count = 0
-    divergent = _nav_counts()["pending"]
-    if divergent:
-        count += divergent
-        items.append({"icon": "arrow-left-right", "tone": "down", "href": "/conciliacao",
-                      "title": plural(divergent, "divergência", "divergências") + " na conciliação",
-                      "sub": "Posição ou saldo que não bate com as movimentações"})
-    warnings = [a for a in fundamentals.alerts() if a["severity"] in ("critico", "atencao")]
-    if warnings:
-        count += len(warnings)
-        tickers = sorted({a["ticker"] for a in warnings if a["ticker"]})
-        items.append({"icon": "triangle-alert", "tone": "warn", "href": "/conciliacao#avisos",
-                      "title": plural(len(warnings), "aviso", "avisos") + " nos seus ativos",
-                      "sub": ", ".join(tickers[:4]) + (" e outros" if len(tickers) > 4 else "")})
-    rules = ir_parametros.alerta_calendario()
-    if rules:
-        count += 1
-        items.append({"icon": "landmark", "tone": "warn", "href": "/imposto-de-renda", "title": rules["titulo"],
-                      "sub": "Atualize o Tabimoney: os números do IR podem ser do ano passado"})
-    advice = budgets.latest_advice()
-    open_advice = [i for i in advice["items"] if i["applicable"]] if advice else []
-    if open_advice:
-        count += len(open_advice)
-        items.append({"icon": "sparkles", "tone": "up", "href": "/recomendacoes",
-                      "title": plural(len(open_advice), "sugestão da IA", "sugestões da IA") + " para o orçamento",
-                      "sub": advice["title"]})
-    res = {"items": items, "count": count}
-    if cache is not None:
-        cache["inbox"] = res
-    return res
+    def _load() -> dict[str, object]:
+        items: list[dict[str, str]] = []
+        count = 0
+        divergent = _nav_counts()["pending"]
+        if divergent:
+            count += divergent
+            items.append({"icon": "arrow-left-right", "tone": "down", "href": "/conciliacao",
+                          "title": plural(divergent, "divergência", "divergências") + " na conciliação",
+                          "sub": "Posição ou saldo que não bate com as movimentações"})
+        warnings = [a for a in fundamentals.alerts() if a["severity"] in ("critico", "atencao")]
+        if warnings:
+            count += len(warnings)
+            tickers = sorted({a["ticker"] for a in warnings if a["ticker"]})
+            items.append({"icon": "triangle-alert", "tone": "warn", "href": "/conciliacao#avisos",
+                          "title": plural(len(warnings), "aviso", "avisos") + " nos seus ativos",
+                          "sub": ", ".join(tickers[:4]) + (" e outros" if len(tickers) > 4 else "")})
+        rules = ir_parametros.alerta_calendario()
+        if rules:
+            count += 1
+            items.append({"icon": "landmark", "tone": "warn", "href": "/imposto-de-renda", "title": rules["titulo"],
+                          "sub": "Atualize o Tabimoney: os números do IR podem ser do ano passado"})
+        advice = budgets.latest_advice()
+        open_advice = [i for i in advice["items"] if i["applicable"]] if advice else []
+        if open_advice:
+            count += len(open_advice)
+            items.append({"icon": "sparkles", "tone": "up", "href": "/recomendacoes",
+                          "title": plural(len(open_advice), "sugestão da IA", "sugestões da IA") + " para o orçamento",
+                          "sub": advice["title"]})
+        return {"items": items, "count": count}
+
+    res = db.cached(("inbox", ir_parametros.EXERCICIO_CONFIRMADO), _load)
+    return {"items": list(res["items"]), "count": res["count"]}
 
 
 def _last_sync() -> str:
-    found = db.rows("SELECT MAX(COALESCE(finished_at, started_at)) FROM sync_run WHERE status IN ('success', 'partial')")
-    return ago(found[0][0]) if found and found[0][0] else ""
+    raw = db.cached(
+        "last_sync_ts",
+        lambda: (found[0][0] if (found := db.rows(
+            "SELECT MAX(COALESCE(finished_at, started_at)) FROM sync_run WHERE status IN ('success', 'partial')"
+        )) and found[0][0] else None),
+    )
+    return ago(raw) if raw else ""
 
 
 def _page(request: Request, template: str, **context):
@@ -440,7 +451,7 @@ def choose_member(request: Request, csrf_token: str = Form(...), member: str = F
 @app.get("/", response_class=HTMLResponse)
 def overview(request: Request):
     member = _member(request)
-    book = analytics.Book(member)
+    book = analytics.get_book(member)
     assets = book.assets()
     kpis = book.portfolio_kpis(assets)
     full_series = book.series(full_history=True)
@@ -498,28 +509,32 @@ def _attention(budget: dict, kpis: dict) -> list[dict[str, str]]:
 def _ir_attention() -> list[dict[str, str]]:
     """Imposto de renda no Início: DARF da bolsa do mês passado, PGBL no fim do ano e a época da declaração."""
     today = analytics.date.today()
-    items: list[dict[str, str]] = []
-    try:
-        for member in household.members():
-            rv = ir_renda_variavel.apurar(member["id"], today.year if today.month > 1 else today.year - 1, today)
-            for darf in rv["darfs"]:
-                if darf["pago"] is None and darf["vencimento"] and darf["vencimento"] >= today.isoformat():
-                    items.append({"icon": "receipt", "tone": "warn", "href": f"/imposto-de-renda/acoes?ano={darf['mes'][:4]}",
-                                  "title": f"DARF de {brl(darf['darf'])} vence em {date_br(darf['vencimento'])}",
-                                  "sub": f"Bolsa, {month_long(darf['mes'])}" + (f" · {member['name']}" if household.is_shared() else "")})
-        if today.month >= 10:
-            est = ir_estimador.estimar(household.PRIMARY_ID, today.year, hoje=today)
-            prev = est["previdencia"]
-            if est["tem_fontes"] and prev["ajuda"] and prev["falta"]:
-                items.append({"icon": "piggy-bank", "tone": "up", "href": "/imposto-de-renda#previdencia",
-                              "title": f"Faltam {brl(prev['falta'])} de PGBL para o limite",
-                              "sub": f"Aportar até 31/12 reduz o IR em cerca de {brl(prev['economia_completar'])}"})
-        if 3 <= today.month <= 5:
-            items.append({"icon": "file-text", "tone": "", "href": "/imposto-de-renda/declaracao",
-                          "title": f"Declaração {today.year} aberta", "sub": "Veja o passo a passo ficha por ficha"})
-    except Exception:  # noqa: BLE001 - o IR nunca pode derrubar o Início
-        return []
-    return items
+
+    def _load() -> list[dict[str, str]]:
+        items: list[dict[str, str]] = []
+        try:
+            for member in household.members():
+                rv = ir_renda_variavel.apurar(member["id"], today.year if today.month > 1 else today.year - 1, today)
+                for darf in rv["darfs"]:
+                    if darf["pago"] is None and darf["vencimento"] and darf["vencimento"] >= today.isoformat():
+                        items.append({"icon": "receipt", "tone": "warn", "href": f"/imposto-de-renda/acoes?ano={darf['mes'][:4]}",
+                                      "title": f"DARF de {brl(darf['darf'])} vence em {date_br(darf['vencimento'])}",
+                                      "sub": f"Bolsa, {month_long(darf['mes'])}" + (f" · {member['name']}" if household.is_shared() else "")})
+            if today.month >= 10:
+                est = ir_estimador.estimar(household.PRIMARY_ID, today.year, hoje=today)
+                prev = est["previdencia"]
+                if est["tem_fontes"] and prev["ajuda"] and prev["falta"]:
+                    items.append({"icon": "piggy-bank", "tone": "up", "href": "/imposto-de-renda#previdencia",
+                                  "title": f"Faltam {brl(prev['falta'])} de PGBL para o limite",
+                                  "sub": f"Aportar até 31/12 reduz o IR em cerca de {brl(prev['economia_completar'])}"})
+            if 3 <= today.month <= 5:
+                items.append({"icon": "file-text", "tone": "", "href": "/imposto-de-renda/declaracao",
+                              "title": f"Declaração {today.year} aberta", "sub": "Veja o passo a passo ficha por ficha"})
+        except Exception:  # noqa: BLE001 - o IR nunca pode derrubar o Início
+            return []
+        return items
+
+    return list(db.cached(("ir_attention", today.isoformat()), _load))
 
 
 def _welcome_steps() -> list[dict[str, object]]:
@@ -542,7 +557,7 @@ def _welcome_steps() -> list[dict[str, object]]:
 def investments_page(request: Request):
     """Resumo do hub Investimentos: quanto está investido, onde, e para onde vai o próximo aporte."""
     member = _member(request)
-    book = analytics.Book(member)
+    book = analytics.get_book(member)
     assets = book.assets()
     kpis = book.portfolio_kpis(assets)
     series = book.series(full_history=True)
@@ -567,7 +582,7 @@ def investments_page(request: Request):
 
 @app.get("/carteira", response_class=HTMLResponse)
 def portfolio(request: Request, vista: str = ""):
-    book = analytics.Book(_member(request))
+    book = analytics.get_book(_member(request))
     assets = book.assets()
     kpis = book.portfolio_kpis(assets)
     series = book.series(full_history=True)
@@ -591,7 +606,7 @@ ASSET_TABS = ("visao", "fundamentos", "resultados", "analises", "eventos")
 @app.get("/ativo/{ticker}", response_class=HTMLResponse)
 def asset_page(request: Request, ticker: str, aba: str = ""):
     normalized = normalize_ticker(ticker)
-    book = analytics.Book(_member(request))
+    book = analytics.get_book(_member(request))
     asset = next((a for a in book.assets() if a["ticker"] == normalized), None)
     if asset is None:
         raise HTTPException(status_code=404, detail="Ativo não encontrado na carteira.")
@@ -617,7 +632,7 @@ def asset_page(request: Request, ticker: str, aba: str = ""):
 @app.get("/metas", response_class=HTMLResponse)
 def targets_page(request: Request, aporte: str = ""):
     member = _member(request)
-    book = analytics.Book(member)
+    book = analytics.get_book(member)
     assets = book.assets()
     snap = targets.snapshot(book, assets)
     flow = analytics.cash_flow(analytics.cash_transactions(member=member) + book.yield_entries())
@@ -697,7 +712,7 @@ def save_region(request: Request, csrf_token: str = Form(...), ticker: str = For
 
 @app.get("/recomendacoes", response_class=HTMLResponse)
 def recommendations_page(request: Request, id: int | None = None):
-    book = analytics.Book(_member(request))
+    book = analytics.get_book(_member(request))
     assets = book.assets()
     current = recommendations.get(id)
     weights = {a["ticker"]: a["weight"] or 0 for a in assets if a["qty"] > 0}
@@ -758,7 +773,7 @@ def alert_resolve(request: Request, csrf_token: str = Form(...), alert_id: int =
 
 @app.get("/renda-fixa", response_class=HTMLResponse)
 def fixed_income_page(request: Request):
-    book = analytics.Book(_member(request))
+    book = analytics.get_book(_member(request))
     products = book.fixed_income()
     by_type: dict[str, int] = {}
     for p in products:
@@ -787,7 +802,7 @@ def fixed_income_page(request: Request):
 @app.get("/rendimentos", response_class=HTMLResponse)
 def income_page(request: Request):
     member = _member(request)
-    book = analytics.Book(member)
+    book = analytics.get_book(member)
     transactions = analytics.cash_transactions(member=member)
     credits = analytics.dividend_credits(transactions, member)
     yields = book.yield_by_month()
@@ -857,7 +872,7 @@ async def save_income_config(request: Request):
 @app.get("/previdencia", response_class=HTMLResponse)
 def pension_page(request: Request):
     member = _member(request)
-    book = analytics.Book(member)
+    book = analytics.get_book(member)
     year = analytics.date.today().year
     ir_member = member if member is not None else household.PRIMARY_ID
     estimate = ir_estimador.estimar(ir_member, year)
@@ -1178,7 +1193,7 @@ def _chosen_month(flow: list[dict], raw: str) -> tuple[str, list[str]]:
 def accounts_page(request: Request, mes: str = ""):
     """Gastos › Resumo: quanto já foi no mês, contra o orçamento, por categoria e o que mudou."""
     member = _member(request)
-    book = analytics.Book(member)
+    book = analytics.get_book(member)
     transactions = analytics.cash_transactions(member=member)
     house = _household_transactions(member, transactions)
     flow = analytics.cash_flow(transactions + book.yield_entries(), months=None)
@@ -1220,9 +1235,9 @@ def export_report(request: Request, periodo: str = "mes", ref: str = "", enviado
 
 
 def _attachments_by_tx(tx_list: list[dict]) -> dict[int, list[dict]]:
-    if not tx_list:
+    if not tx_list or not any(t.get("attachment_count") for t in tx_list):
         return {}
-    ids = [int(t["id"]) for t in tx_list]
+    ids = [int(t["id"]) for t in tx_list if t.get("attachment_count")]
     marks = ",".join("?" * len(ids))
     out: dict[int, list[dict]] = {}
     for r in db.rows(
@@ -1812,7 +1827,7 @@ def settings_page(request: Request):
         ia=_ia_context(request),
         rules=spending.rules(), category_overview=spending.categories_overview(analytics.cash_transactions()),
         deleted_categories=spending.deleted_categories(), category_options=spending.known_categories(),
-        accounts=analytics.Book().accounts(), icon_choices=CATEGORY_ICON_CHOICES, database_path=db.database_path(),
+        accounts=analytics.get_book().accounts(), icon_choices=CATEGORY_ICON_CHOICES, database_path=db.database_path(),
     )
 
 
@@ -1838,19 +1853,25 @@ def _ago(iso: str | None) -> str:
 
 def _ia_context(request: Request) -> dict:
     """Aba Conectar à IA: situação de cada agente, como conectar à mão e o texto para colar na IA."""
-    clientes = mcp_instalar.situacao()
     if _in_demo(request):
-        # na demo, a situação é inventada: nada das configurações do usuário aparece
+        # na demo, a situação é inventada: nada das configurações do usuário é lido nem aparece
         from datetime import datetime, timedelta
 
         agora = datetime.now().astimezone()
         fake = {"claude-desktop": ("claude-ai", timedelta(days=2)), "claude-code": ("claude-code", timedelta(minutes=5))}
-        for c in clientes:
-            uso = fake.get(c["cliente"])
-            c.update(detectado=c["cliente"] != "outro" or None, conectado=bool(uso), em_dia=True if uso else None,
-                     demo_conectada=False, erro=None,
-                     ultimo_uso={"cliente": uso[0], "quando": (agora - uso[1]).isoformat(timespec="seconds"),
-                                 "versao_app": __version__, "executavel_existe": True} if uso else None)
+        clientes = []
+        for cliente, info in mcp_instalar.CLIENTES.items():
+            uso = fake.get(cliente)
+            clientes.append({
+                "cliente": cliente, "nome": info["nome"], "modo": info["modo"],
+                "detectado": cliente != "outro" or None, "conectado": bool(uso),
+                "em_dia": True if uso else None, "demo_conectada": False, "erro": None,
+                "pode_instalar": info["modo"] == "arquivo" or cliente == "claude-code",
+                "ultimo_uso": {"cliente": uso[0], "quando": (agora - uso[1]).isoformat(timespec="seconds"),
+                               "versao_app": __version__, "executavel_existe": True} if uso else None,
+            })
+    else:
+        clientes = mcp_instalar.situacao()
     for c in clientes:
         c["ultimo_uso_texto"] = _ago((c.get("ultimo_uso") or {}).get("quando"))
     return {"clientes": clientes, "configs": {c["cliente"]: mcp_instalar.configuracao(c["cliente"]) for c in clientes},
@@ -2387,9 +2408,8 @@ def patrimonio_page(request: Request, bem: int | None = None):
     s = patrimonio.summary(member=member)
     fin_nw = 0
     if s["count"]:
-        book = analytics.Book(member)
-        series = book.series()
-        fin_nw = int(series[-1]["nw"]) if series else 0
+        book = analytics.get_book(member)
+        fin_nw = book.net_worth_today()
     total_patrimonio_cents = fin_nw + s["total_cents"]
     selected = None
     if bem:

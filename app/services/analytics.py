@@ -18,8 +18,10 @@ from bisect import bisect_right
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import date, timedelta
+from functools import lru_cache
 from typing import Any
 
+from app import db
 from app.db import rows
 from app.services.categories import HOUSEHOLD_TRANSFER, INCOME_CATEGORIES, INTERNAL_CATEGORIES, OWN_TRANSFER
 from app.services.spending import apply_overrides
@@ -45,8 +47,13 @@ def _group(event_type: str) -> str:
     return event_type.lower()
 
 
+@lru_cache(maxsize=8192)
+def _iso_ord(day: str) -> int:
+    return date.fromisoformat(day).toordinal()
+
+
 def _shift(day: str, days: int) -> str:
-    return (date.fromisoformat(day) - timedelta(days=days)).isoformat()
+    return date.fromordinal(_iso_ord(day) - days).isoformat()
 
 
 def _shift_months(day: str, months: int) -> str:
@@ -156,6 +163,14 @@ class Book:
         self._load_benchmarks()
         self._load_balances()
         self._series: list[dict[str, Any]] | None = None
+        self._series_dates: list[str] = []
+        self._series_covered: list[dict[str, Any]] | None = None
+        self._assets_cache: list[dict[str, Any]] | None = None
+        self._windows_cache: dict[str, str] | None = None
+        self._risk_cache: dict[str, float | None] | None = None
+        self._accounts_cache: list[dict[str, Any]] | None = None
+        self._yield_by_month_cache: list[dict[str, Any]] | None = None
+        self._yield_entries_cache: list[dict[str, Any]] | None = None
 
     # ------------------------------------------------------------ carga
 
@@ -311,39 +326,52 @@ class Book:
             product["purchase"] = product["purchase"] or r["purchase_date"]
             if product["invested"] is None and r["invested_cents"]:
                 product["invested"] = int(r["invested_cents"])
+        self._fi_non_pension: list[dict[str, Any]] = []
+        self._fi_pension: list[dict[str, Any]] = []
+        for product in self.fi_products.values():
+            product["is_pension"] = product["rows"][-1]["product_type"] == PENSION
+            product["date_ords"] = [_iso_ord(d) for d in product["dates"]]
+            product["purchase_ord"] = _iso_ord(product["purchase"]) if product["purchase"] else None
+            if product["is_pension"]:
+                self._fi_pension.append(product)
+            else:
+                self._fi_non_pension.append(product)
 
     @staticmethod
-    def _product_value_at(product: dict[str, Any], day: str) -> int:
-        value = _asof(product["dates"], product["values"], day)
-        if value is not None:
-            index = bisect_right(product["dates"], day)
-            if product["rows"][-1]["product_type"] == PENSION and 0 < index < len(product["dates"]):
+    def _product_value_at(product: dict[str, Any], day: str, day_ord: int | None = None) -> int:
+        dates = product["dates"]
+        index = bisect_right(dates, day)
+        if index > 0:
+            value = product["values"][index - 1]
+            if product["is_pension"] and index < len(dates):
                 # Previdência recebe aporte todo mês, mas o extrato é lançado de vez em quando: linha reta entre extratos.
-                start, end = product["dates"][index - 1], product["dates"][index]
-                span = (date.fromisoformat(end) - date.fromisoformat(start)).days
-                elapsed = (date.fromisoformat(day) - date.fromisoformat(start)).days
-                return value + (product["values"][index] - value) * elapsed // span
+                ords = product["date_ords"]
+                start_ord, end_ord = ords[index - 1], ords[index]
+                span = end_ord - start_ord
+                if span > 0:
+                    elapsed = (day_ord if day_ord is not None else _iso_ord(day)) - start_ord
+                    return value + (product["values"][index] - value) * elapsed // span
             return value
         # Antes da primeira fotografia: zero antes da aplicação; depois, do valor aplicado ao da fotografia em linha reta.
         purchase, invested = product["purchase"], product["invested"]
         if not purchase or invested is None or day < purchase:
             return 0
-        first_day, first_value = product["dates"][0], product["values"][0]
-        span = (date.fromisoformat(first_day) - date.fromisoformat(purchase)).days
+        purchase_ord = product["purchase_ord"]
+        first_ord = product["date_ords"][0]
+        first_value = product["values"][0]
+        span = first_ord - purchase_ord
         if span <= 0:
             return first_value
-        elapsed = (date.fromisoformat(day) - date.fromisoformat(purchase)).days
+        elapsed = (day_ord if day_ord is not None else _iso_ord(day)) - purchase_ord
         return invested + (first_value - invested) * elapsed // span
 
     def fixed_income_at(self, day: str) -> int:
-        return sum(
-            self._product_value_at(p, day) for p in self.fi_products.values() if p["rows"][-1]["product_type"] != PENSION
-        )
+        day_ord = _iso_ord(day)
+        return sum(self._product_value_at(p, day, day_ord) for p in self._fi_non_pension)
 
     def pension_at(self, day: str) -> int:
-        return sum(
-            self._product_value_at(p, day) for p in self.fi_products.values() if p["rows"][-1]["product_type"] == PENSION
-        )
+        day_ord = _iso_ord(day)
+        return sum(self._product_value_at(p, day, day_ord) for p in self._fi_pension)
 
     def _load_balances(self) -> None:
         scope, params = member_scope(self.member, joiner="AND")
@@ -388,13 +416,17 @@ class Book:
             self.balance_series[name] = {
                 "type": kind, "dates": days, "values": [by_day[d] for d in days], "source": meta["source"],
                 "limit": meta["credit_limit_cents"], "available": meta["available_limit_cents"],
-                "move_dates": move_days, "move_cum": move_cum, "institution": meta["institution"],
+                "move_dates": move_days, "move_cum": move_cum,
+                "first_move_cum": _asof(move_days, move_cum, days[0]) or 0,
+                "institution": meta["institution"],
                 "cdi_pct": cdi_yield_pct(yield_settings, name, kind, meta["institution"]), "back": {},
             }
             # O histórico reconstruído só vale a partir da primeira movimentação de cada conta. Conta sem
             # movimentação antes do primeiro saldo (ex.: cartão recém-conectado) não corta o patrimônio.
             if move_days and move_days[0] < days[0]:
                 self.history_start = max(self.history_start or move_days[0], move_days[0])
+        self._bank_series = [s for s in self.balance_series.values() if s["type"] == "BANK"]
+        self._credit_series = [s for s in self.balance_series.values() if s["type"] == "CREDIT"]
         for name, series in self.balance_series.items():
             if series["type"] == "BANK" and series["cdi_pct"] > 0:
                 self._rebuild_with_yield(name, series)
@@ -469,6 +501,8 @@ class Book:
             self.yield_days[name] = entries
 
     def yield_by_month(self) -> list[dict[str, Any]]:
+        if self._yield_by_month_cache is not None:
+            return [dict(row) for row in self._yield_by_month_cache]
         months: dict[tuple[str, str], dict[str, Any]] = {}
         for name, entries in self.yield_days.items():
             for e in entries:
@@ -488,10 +522,13 @@ class Book:
                 "cdi": m["growth"] - 1, "pct": self.balance_series[name]["cdi_pct"],
                 "measured": m["measured_days"] == m["days"], "partial_measured": 0 < m["measured_days"] < m["days"],
             })
-        return output
+        self._yield_by_month_cache = output
+        return [dict(row) for row in output]
 
     def yield_entries(self) -> list[dict[str, Any]]:
         """Rendimento do CDI como lançamentos mensais de receita (um por conta e mês), para o fluxo de caixa."""
+        if self._yield_entries_cache is not None:
+            return [dict(row) for row in self._yield_entries_cache]
         output = []
         for row in self.yield_by_month():
             if row["cents"] <= 0:
@@ -504,27 +541,28 @@ class Book:
                 "account_name": row["account"], "account_type": "BANK", "provider": "cdi", "institution": None,
                 "synthetic": True,
             })
-        return output
+        self._yield_entries_cache = output
+        return [dict(row) for row in output]
 
     @staticmethod
     def _balance_at(s: dict[str, Any], day: str) -> int:
         value = _asof(s["dates"], s["values"], day)
         if value is not None:
             return value
-        if day in s.get("back", {}):
-            return s["back"][day]
+        back = s.get("back")
+        if back and day in back:
+            return back[day]
         # Antes do primeiro saldo conhecido: saldo = primeiro saldo − movimentações entre o dia e ele.
-        first = s["dates"][0]
-        until_first = _asof(s["move_dates"], s["move_cum"], first) or 0
+        until_first = s["first_move_cum"]
         until_day = _asof(s["move_dates"], s["move_cum"], day) or 0
         return s["values"][0] - (until_first - until_day)
 
     def cash_at(self, day: str) -> int:
-        return sum(self._balance_at(s, day) for s in self.balance_series.values() if s["type"] == "BANK")
+        return sum(self._balance_at(s, day) for s in self._bank_series)
 
     def card_debt_at(self, day: str) -> int:
         """Fatura em aberto, negativa: entra no patrimônio como dívida."""
-        return sum(self._balance_at(s, day) for s in self.balance_series.values() if s["type"] == "CREDIT")
+        return sum(self._balance_at(s, day) for s in self._credit_series)
 
     def _load_benchmarks(self) -> None:
         self.cdi: dict[str, float] = {}
@@ -548,7 +586,7 @@ class Book:
         Antes da primeira cotação de um ativo vale a primeira cotação conhecida (o ativo já estava na carteira).
         """
         if self._series is not None:
-            return self._series if full_history else [p for p in self._series if p["nw"] is not None]
+            return list(self._series if full_history else self._series_covered)
         held = [iid for iid in self.by_instrument if iid in self.quote_dates]
         day_set: set[str] = set()
         for iid in held:
@@ -560,54 +598,194 @@ class Book:
             day_set.update(product["dates"])
         for s in self.balance_series.values():
             day_set.update(s["dates"])
-        days =sorted(d for d in day_set if d <= self.today)
+        days = sorted(d for d in day_set if d <= self.today)
         income_by_day: dict[str, int] = defaultdict(int)
         for pk in self.position_keys:
             for day, amount in pk.income:
                 income_by_day[day] += amount
         income_days = sorted(income_by_day)
-        income_cum = []
+        income_cum: list[int] = []
         running = 0
         for d in income_days:
             running += income_by_day[d]
             income_cum.append(running)
 
+        # Cursores lineares sobre séries já ordenadas: evita O(days * ativos * log N) em bisect_right.
+        q_state = []
+        for iid in held:
+            q_dates = self.quote_dates[iid]
+            q_vals = self.quote_values[iid]
+            pk_states = []
+            for pk in self.by_instrument[iid]:
+                snap_base_moves = [pk._cum(pk.move_cum, sd) for sd in pk.snap_dates]
+                first_snap_move = snap_base_moves[0] if snap_base_moves else 0
+                pk_states.append([
+                    pk.snap_dates, pk.snap_qty, snap_base_moves, first_snap_move,
+                    pk.move_dates, pk.move_cum, pk.corp_cum,
+                    pk.timeline_dates, pk.timeline,
+                    0, 0, 0,  # índices: snap_i, move_i, tl_i
+                ])
+            q_state.append([iid, q_dates, q_vals, 0, pk_states, 0, 0])  # q_i, prev_qty, prev_corp
+
+        fi_non_p = [[p, p["dates"], p["values"], p["date_ords"], p["purchase"], p["purchase_ord"], p["invested"], 0]
+                    for p in self._fi_non_pension]
+        fi_p = [[p, p["dates"], p["values"], p["date_ords"], p["purchase"], p["purchase_ord"], p["invested"], 0]
+                for p in self._fi_pension]
+        bank_cur = [[s["dates"], s["values"], s["move_dates"], s["move_cum"], s["first_move_cum"], s.get("back") or {}, 0, 0]
+                    for s in self._bank_series]
+        cred_cur = [[s["dates"], s["values"], s["move_dates"], s["move_cum"], s["first_move_cum"], s.get("back") or {}, 0, 0]
+                    for s in self._credit_series]
+
+        inc_i = 0
+        inc_len = len(income_days)
+        prev_inc_cum = 0
+        history_start = self.history_start
+
         output: list[dict[str, Any]] = []
         previous_day: str | None = None
         previous_equity = 0
         capital = 0
-        previous_qty: dict[int, int] = {}
         started = False
+        seen_held: set[int] = set()
+
         for day in days:
+            day_ord = _iso_ord(day)
             equity = 0
             flow = 0
-            for iid in held:
-                qty = self.qty_at(iid, day)
-                if qty == 0 and previous_qty.get(iid, 0) == 0:
+            for item in q_state:
+                iid, q_dates, q_vals, q_i, pk_states, prev_qty, prev_corp = item
+                q_len = len(q_dates)
+                while q_i < q_len and q_dates[q_i] <= day:
+                    q_i += 1
+                item[3] = q_i
+
+                qty = 0
+                corp_now = 0
+                for ps in pk_states:
+                    s_dates, s_qty, s_base, first_sm, m_dates, m_cum, c_cum, tl_dates, tl_vals, si, mi, ti = ps
+                    m_len = len(m_dates)
+                    while mi < m_len and m_dates[mi] <= day:
+                        mi += 1
+                    ps[10] = mi
+                    m_now = m_cum[mi - 1] if mi > 0 else 0
+                    corp_now += c_cum[mi - 1] if mi > 0 else 0
+
+                    s_len = len(s_dates)
+                    if s_len:
+                        while si < s_len and s_dates[si] <= day:
+                            si += 1
+                        ps[9] = si
+                        if si > 0:
+                            qty += s_qty[si - 1] + m_now - s_base[si - 1]
+                        else:
+                            q_before = s_qty[0] - (first_sm - m_now)
+                            if q_before > 0:
+                                qty += q_before
+                    else:
+                        t_len = len(tl_dates)
+                        while ti < t_len and tl_dates[ti] <= day:
+                            ti += 1
+                        ps[11] = ti
+                        if ti > 0:
+                            qty += tl_vals[ti - 1][0]
+
+                if qty == 0 and prev_qty == 0:
                     continue
-                close = self.close_at(iid, day, backfill=True) or 0
+                close = q_vals[q_i - 1] if q_i > 0 else q_vals[0]
                 equity += qty * close // 1_000_000
-                corp = (sum(pk.corp_between(previous_day, day) for pk in self.by_instrument[iid])
-                        if previous_day and iid in previous_qty else 0)
-                delta = qty - previous_qty.get(iid, 0) - corp
+                corp = (corp_now - prev_corp) if previous_day and iid in seen_held else 0
+                delta = qty - prev_qty - corp
                 flow += delta * close // 1_000_000
-                previous_qty[iid] = qty
-            fixed = self.fixed_income_at(day)
-            pension = self.pension_at(day)
-            covered = not self.history_start or day >= self.history_start
-            cash = self.cash_at(day) if covered else None
-            debt = self.card_debt_at(day) if covered else None
+                item[5] = qty
+                item[6] = corp_now
+                seen_held.add(iid)
+
+            fixed = 0
+            for fp in fi_non_p:
+                _, f_dates, f_vals, f_ords, purchase, p_ord, invested, fi = fp
+                f_len = len(f_dates)
+                while fi < f_len and f_dates[fi] <= day:
+                    fi += 1
+                fp[7] = fi
+                if fi > 0:
+                    fixed += f_vals[fi - 1]
+                elif purchase and invested is not None and day >= purchase:
+                    span = f_ords[0] - p_ord
+                    fixed += f_vals[0] if span <= 0 else invested + (f_vals[0] - invested) * (day_ord - p_ord) // span
+
+            pension = 0
+            for fp in fi_p:
+                _, f_dates, f_vals, f_ords, purchase, p_ord, invested, fi = fp
+                f_len = len(f_dates)
+                while fi < f_len and f_dates[fi] <= day:
+                    fi += 1
+                fp[7] = fi
+                if fi > 0:
+                    val = f_vals[fi - 1]
+                    if fi < f_len:
+                        span = f_ords[fi] - f_ords[fi - 1]
+                        if span > 0:
+                            val += (f_vals[fi] - val) * (day_ord - f_ords[fi - 1]) // span
+                    pension += val
+                elif purchase and invested is not None and day >= purchase:
+                    span = f_ords[0] - p_ord
+                    pension += f_vals[0] if span <= 0 else invested + (f_vals[0] - invested) * (day_ord - p_ord) // span
+
+            covered = not history_start or day >= history_start
+            if covered:
+                cash = 0
+                for bc in bank_cur:
+                    b_dates, b_vals, bm_dates, bm_cum, first_mc, back, bi, bmi = bc
+                    b_len = len(b_dates)
+                    while bi < b_len and b_dates[bi] <= day:
+                        bi += 1
+                    bc[6] = bi
+                    if bi > 0:
+                        cash += b_vals[bi - 1]
+                    elif day in back:
+                        cash += back[day]
+                    else:
+                        bm_len = len(bm_dates)
+                        while bmi < bm_len and bm_dates[bmi] <= day:
+                            bmi += 1
+                        bc[7] = bmi
+                        cash += b_vals[0] - (first_mc - (bm_cum[bmi - 1] if bmi > 0 else 0))
+
+                debt = 0
+                for cc in cred_cur:
+                    c_dates, c_vals, cm_dates, cm_cum, first_mc, back, ci, cmi = cc
+                    c_len = len(c_dates)
+                    while ci < c_len and c_dates[ci] <= day:
+                        ci += 1
+                    cc[6] = ci
+                    if ci > 0:
+                        debt += c_vals[ci - 1]
+                    elif day in back:
+                        debt += back[day]
+                    else:
+                        cm_len = len(cm_dates)
+                        while cmi < cm_len and cm_dates[cmi] <= day:
+                            cmi += 1
+                        cc[7] = cmi
+                        debt += c_vals[0] - (first_mc - (cm_cum[cmi - 1] if cmi > 0 else 0))
+            else:
+                cash = None
+                debt = None
+
+            while inc_i < inc_len and income_days[inc_i] <= day:
+                inc_i += 1
+            inc_now = income_cum[inc_i - 1] if inc_i > 0 else 0
+
             if not started and equity == 0 and fixed == 0 and pension == 0 and (cash or 0) == 0:
                 previous_day = day
+                prev_inc_cum = inc_now
                 continue
             if not started:
                 capital = equity
                 started = True
             else:
                 capital += flow
-            income = 0
-            if previous_day:
-                income = (_asof(income_days, income_cum, day) or 0) - (_asof(income_days, income_cum, previous_day) or 0)
+            income = (inc_now - prev_inc_cum) if previous_day else 0
             daily_return = 0.0
             if previous_equity > 0:
                 daily_return = (equity - flow + income) / previous_equity - 1
@@ -620,19 +798,47 @@ class Book:
             })
             previous_equity = equity
             previous_day = day
+            prev_inc_cum = inc_now
+
         self._series = output
-        return output if full_history else [p for p in output if p["nw"] is not None]
+        self._series_dates = [p["d"] for p in output]
+        self._series_covered = [p for p in output if p["nw"] is not None]
+        return list(output if full_history else self._series_covered)
+
+    def net_worth_today(self) -> int:
+        """Patrimônio financeiro mais recente (equivalente a series()[-1]['nw']) sem montar a série histórica."""
+        if self._series_covered is not None:
+            return int(self._series_covered[-1]["nw"]) if self._series_covered else 0
+        day = self.today
+        if self.history_start and day < self.history_start:
+            return 0
+        equity = 0
+        for iid in self.by_instrument:
+            if iid not in self.quote_dates:
+                continue
+            qty = self.qty_at(iid, day)
+            if qty:
+                close = self.close_at(iid, day, backfill=True) or 0
+                equity += qty * close // 1_000_000
+        return equity + self.fixed_income_at(day) + self.pension_at(day) + self.cash_at(day) + self.card_debt_at(day)
 
     # ------------------------------------------------------------ retornos
 
     def twr(self, start: str, end: str | None = None) -> float | None:
-        series = [p for p in self.series(full_history=True) if p["d"] > start and (end is None or p["d"] <= end)]
-        if not series or all(p["eq"] == 0 for p in series):
+        if self._series is None:
+            self.series(full_history=True)
+        lo = bisect_right(self._series_dates, start)
+        hi = bisect_right(self._series_dates, end) if end is not None else len(self._series_dates)
+        if hi <= lo:
             return None
+        slice_ = self._series[lo:hi]
+        has_eq = False
         total = 1.0
-        for p in series:
+        for p in slice_:
+            if p["eq"] != 0:
+                has_eq = True
             total *= 1 + p["r"]
-        return total - 1
+        return total - 1 if has_eq else None
 
     def cdi_return(self, start: str, end: str | None = None) -> float | None:
         end = end or self.today
@@ -650,18 +856,27 @@ class Book:
         return last / base - 1 if base and last else None
 
     def windows(self) -> dict[str, str]:
-        last = self.series(full_history=True)[-1]["d"] if self.series(full_history=True) else self.today
-        equity_series = [p for p in self.series(full_history=True) if p["eq"] or p["r"]]
-        first = equity_series[0]["d"] if equity_series else self.today
+        if self._windows_cache is not None:
+            return dict(self._windows_cache)
+        if self._series is None:
+            self.series(full_history=True)
+        series = self._series
+        last = series[-1]["d"] if series else self.today
+        first = next((p["d"] for p in series if p["eq"] or p["r"]), self.today)
         year_start = (date.fromisoformat(last).replace(month=1, day=1) - timedelta(days=1)).isoformat()
-        return {
+        self._windows_cache = {
             "1M": _shift_months(last, 1), "3M": _shift_months(last, 3), "6M": _shift_months(last, 6),
             "YTD": year_start, "12M": _shift_months(last, 12),
             "24M": _shift_months(last, 24), "36M": _shift_months(last, 36), "Início": first,
         }
+        return dict(self._windows_cache)
 
     def risk(self) -> dict[str, float | None]:
-        series = self.series(full_history=True)
+        if self._risk_cache is not None:
+            return dict(self._risk_cache)
+        if self._series is None:
+            self.series(full_history=True)
+        series = self._series
         start = _shift(series[-1]["d"], 365) if series else self.today
         quote_days = {d for iid in self.by_instrument for d in self.quote_dates.get(iid, [])}
         returns = []
@@ -686,7 +901,8 @@ class Book:
             index *= 1 + p["r"]
             peak = max(peak, index)
             drawdown = min(drawdown, index / peak - 1)
-        return {"volatility": volatility, "max_drawdown": drawdown if series else None}
+        self._risk_cache = {"volatility": volatility, "max_drawdown": drawdown if series else None}
+        return dict(self._risk_cache)
 
     def monthly_returns(self, months: int | None = 12) -> list[dict[str, Any]]:
         by_month: dict[str, float] = {}
@@ -707,6 +923,8 @@ class Book:
     # ------------------------------------------------------------ ativos
 
     def assets(self) -> list[dict[str, Any]]:
+        if self._assets_cache is not None:
+            return [dict(a) for a in self._assets_cache]
         last_day = self.today
         output = []
         for iid, keys in self.by_instrument.items():
@@ -775,7 +993,8 @@ class Book:
         for a in output:
             a["weight"] = _pct(a["value"], total) if a["value"] else None
         output.sort(key=lambda a: (-(a["value"] or 0), a["ticker"]))
-        return output
+        self._assets_cache = output
+        return [dict(a) for a in output]
 
     def portfolio_kpis(self, assets: list[dict[str, Any]]) -> dict[str, Any]:
         open_assets = [a for a in assets if a["qty"] > QTY_EPSILON]
@@ -910,6 +1129,8 @@ class Book:
         }
 
     def accounts(self) -> list[dict[str, Any]]:
+        if self._accounts_cache is not None:
+            return [dict(a) for a in self._accounts_cache]
         output = []
         for name, s in self.balance_series.items():
             output.append({
@@ -917,7 +1138,15 @@ class Book:
                 "source": s["source"], "limit": s["limit"], "available": s["available"],
             })
         output.sort(key=lambda a: (a["type"], a["name"]))
-        return output
+        self._accounts_cache = output
+        return [dict(a) for a in output]
+
+
+def get_book(member: int | None = None) -> Book:
+    """Devolve o Book em cache entre requisições (invalidado em qualquer escrita ou troca de dia)."""
+    if rows is not db._ORIG_ROWS:
+        return Book(member)
+    return db.cached(("analytics_book", member, date.today().isoformat()), lambda: Book(member))
 
 
 # ---------------------------------------------------------------- movimentações
@@ -938,73 +1167,78 @@ def cash_transactions(limit: int | None = None, member: int | None = None,
     compras iguais legítimas continuam sendo duas. Depois, as transferências entre contas próprias são
     conciliadas (ver match_transfers). A conciliação olha a casa toda; só então fica o titular pedido.
     """
-    from app import db as _db
-    cache = _db.scope_cache()
-    cache_key = ("cash_transactions", bool(include_ignored))
-    if cache is not None and cache_key in cache:
-        cached_list = cache[cache_key]
-        output = [t for t in cached_list if t["member_id"] == member] if member is not None else list(cached_list)
-        return output[:limit] if limit else output
-    ignored_filter = "" if include_ignored else " AND COALESCE(t.is_ignored, 0) = 0"
-    data = [
-        dict(r) for r in rows(
-            "SELECT t.id, t.account_id, t.transaction_date, t.description, t.amount_cents, t.status, t.category, "
-            "t.user_category, t.source, t.original_currency, t.original_amount_cents, t.note, "
-            "COALESCE(t.is_ignored, 0) AS is_ignored, COALESCE(t.exclude_from_pnl, 0) AS exclude_from_pnl, "
-            "t.recurring_id, t.recurring_due_date, a.account_name, a.account_type, a.provider, a.institution, "
-            "COALESCE(a.member_id, 1) AS member_id "
-            "FROM cash_transaction t JOIN financial_account a ON a.id = t.account_id "
-            "WHERE t.deleted_at IS NULL AND a.account_type IN ('BANK', 'CREDIT') AND (t.status <> 'PENDING' OR "
-            "(a.account_type = 'CREDIT' AND t.transaction_date <= date('now', 'localtime')))" + ignored_filter + " "
-            "ORDER BY t.transaction_date DESC, t.id DESC"
-        )
-    ]
-    by_account: dict[str, dict[str, list[dict[str, Any]]]] = defaultdict(lambda: defaultdict(list))
-    for r in data:
-        by_account[r["account_name"]][r["provider"]].append(r)
-    dropped: set[int] = set()
-    for providers in by_account.values():
-        if len(providers) < 2:
-            continue
-        primary = "pluggy" if "pluggy" in providers else max(providers, key=lambda p: len(providers[p]))
-        free: dict[int, list[date]] = defaultdict(list)
-        for r in providers[primary]:
-            free[int(r["amount_cents"])].append(date.fromisoformat(r["transaction_date"]))
-        for provider, items in providers.items():
-            if provider == primary or provider == "manual":
+    cache_key = ("cash_transactions", bool(include_ignored), date.today().isoformat())
+
+    def _load() -> list[dict[str, Any]]:
+        ignored_filter = "" if include_ignored else " AND COALESCE(t.is_ignored, 0) = 0"
+        data = [
+            dict(r) for r in rows(
+                "SELECT t.id, t.account_id, t.transaction_date, t.description, t.amount_cents, t.status, t.category, "
+                "t.user_category, t.source, t.original_currency, t.original_amount_cents, t.note, "
+                "COALESCE(t.is_ignored, 0) AS is_ignored, COALESCE(t.exclude_from_pnl, 0) AS exclude_from_pnl, "
+                "t.recurring_id, t.recurring_due_date, a.account_name, a.account_type, a.provider, a.institution, "
+                "COALESCE(a.member_id, 1) AS member_id "
+                "FROM cash_transaction t JOIN financial_account a ON a.id = t.account_id "
+                "WHERE t.deleted_at IS NULL AND a.account_type IN ('BANK', 'CREDIT') AND (t.status <> 'PENDING' OR "
+                "(a.account_type = 'CREDIT' AND t.transaction_date <= date('now', 'localtime')))" + ignored_filter + " "
+                "ORDER BY t.transaction_date DESC, t.id DESC"
+            )
+        ]
+        by_account: dict[str, dict[str, list[dict[str, Any]]]] = defaultdict(lambda: defaultdict(list))
+        for r in data:
+            by_account[r["account_name"]][r["provider"]].append(r)
+        dropped: set[int] = set()
+        for providers in by_account.values():
+            if len(providers) < 2:
                 continue
-            for r in items:
-                candidates = free.get(int(r["amount_cents"]))
-                if not candidates:
+            primary = "pluggy" if "pluggy" in providers else max(providers, key=lambda p: len(providers[p]))
+            free: dict[int, list[date]] = defaultdict(list)
+            for r in providers[primary]:
+                free[int(r["amount_cents"])].append(date.fromisoformat(r["transaction_date"]))
+            for provider, items in providers.items():
+                if provider == primary or provider == "manual":
                     continue
-                day = date.fromisoformat(r["transaction_date"])
-                best = min(range(len(candidates)), key=lambda i: abs((candidates[i] - day).days))
-                if abs((candidates[best] - day).days) <= MATCH_WINDOW_DAYS:
-                    candidates.pop(best)
-                    dropped.add(int(r["id"]))
-    output = [r for r in data if int(r["id"]) not in dropped]
-    apply_overrides(output)
-    match_transfers(output)
-    att_counts = {
-        int(r["transaction_id"]): int(r["n"])
-        for r in rows("SELECT transaction_id, COUNT(*) AS n FROM transaction_attachment WHERE deleted_at IS NULL GROUP BY transaction_id")
-    }
-    excluded_cats = {
-        str(r["name_key"])
-        for r in rows("SELECT name_key FROM category WHERE exclude_from_pnl = 1 AND deleted_at IS NULL")
-    }
-    from app.services.spending import normalize as _norm_cat
-    for t in output:
-        t["is_ignored"] = bool(t.get("is_ignored"))
-        t["exclude_from_pnl"] = bool(t.get("exclude_from_pnl"))
-        t["effective_exclude_from_pnl"] = bool(
-            t["exclude_from_pnl"] or _norm_cat(t.get("category") or "") in excluded_cats
-        )
-        t["attachment_count"] = att_counts.get(int(t["id"]), 0)
-    if cache is not None:
-        cache[cache_key] = output
-    if member is not None:
-        output = [t for t in output if t["member_id"] == member]
+                for r in items:
+                    candidates = free.get(int(r["amount_cents"]))
+                    if not candidates:
+                        continue
+                    day = date.fromisoformat(r["transaction_date"])
+                    best = min(range(len(candidates)), key=lambda i: abs((candidates[i] - day).days))
+                    if abs((candidates[best] - day).days) <= MATCH_WINDOW_DAYS:
+                        candidates.pop(best)
+                        dropped.add(int(r["id"]))
+        output = [r for r in data if int(r["id"]) not in dropped]
+        apply_overrides(output)
+        match_transfers(output)
+        att_counts = {
+            int(r["transaction_id"]): int(r["n"])
+            for r in rows("SELECT transaction_id, COUNT(*) AS n FROM transaction_attachment WHERE deleted_at IS NULL GROUP BY transaction_id")
+        }
+        excluded_cats = {
+            str(r["name_key"])
+            for r in rows("SELECT name_key FROM category WHERE exclude_from_pnl = 1 AND deleted_at IS NULL")
+        }
+        from app.services.spending import normalize as _norm_cat
+        for t in output:
+            t["is_ignored"] = bool(t.get("is_ignored"))
+            t["exclude_from_pnl"] = bool(t.get("exclude_from_pnl"))
+            t["effective_exclude_from_pnl"] = bool(
+                t["exclude_from_pnl"] or _norm_cat(t.get("category") or "") in excluded_cats
+            )
+            t["attachment_count"] = att_counts.get(int(t["id"]), 0)
+        return output
+
+    if rows is not db._ORIG_ROWS:
+        cache = db.scope_cache()
+        if cache is not None and cache_key in cache:
+            cached_list = cache[cache_key]
+        else:
+            cached_list = _load()
+            if cache is not None:
+                cache[cache_key] = cached_list
+    else:
+        cached_list = db.cached(cache_key, _load)
+    output = [dict(t) for t in cached_list if member is None or t["member_id"] == member]
     return output[:limit] if limit else output
 
 
