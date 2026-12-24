@@ -92,10 +92,12 @@ tem tag, o merge publica o Release; se já tem, o merge só gera os executáveis
 6. Abra o PR `dev → main` (título `Tabimoney X.Y.Z`) e faça o merge quando o **Testes ok** passar. Use *Create
    a merge commit*, para a `dev` e a `main` continuarem com o mesmo histórico.
 7. O workflow **Gerar executáveis** confere que o CHANGELOG tem a seção `## [X.Y.Z]`, gera e testa as versões
-   Windows, Mac Apple Silicon e Mac Intel (no Windows, inclusive a atualização com um clique e a reversão, de ponta a
-   ponta, com um Release falso: leva uns 3 minutos),
-   cria a tag `vX.Y.Z` e publica o *Release* com os três zips (app, `LEIA-ME.txt` e manual) e o
-   `SHA256SUMS.txt`. É o link desse Release que vai para os amigos. Não crie a tag à mão.
+   Windows e Mac Intel (no Windows, inclusive a atualização com um clique e a reversão, de ponta a ponta, com um
+   Release falso: leva uns 3 minutos), cria a tag `vX.Y.Z` e publica o *Release* com os zips (app, `LEIA-ME.txt` e
+   manual) e o `SHA256SUMS.txt`. Assim que ele conclui, o workflow **Mac Apple Silicon**
+   (`.github/workflows/mac-apple-silicon.yml`) gera, testa e anexa o `…-mac-apple-silicon.zip` ao mesmo *Release*
+   (atualizando o `SHA256SUMS.txt`), sem travar o lançamento quando os runners arm64 do GitHub estiverem sem
+   capacidade. É o link desse Release que vai para os amigos. Não crie a tag à mão.
 8. Opcional, no Windows: rode `build.bat`, abra o `dist\Tabimoney.exe`, clique de novo (tem que reiniciar) e
    encerre pelo menu.
 
