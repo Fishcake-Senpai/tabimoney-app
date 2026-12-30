@@ -1376,31 +1376,57 @@ def cdi_yield_pct(settings: dict[str, float], name: str, kind: str, institution:
 
 
 def dividend_credits(transactions: list[dict[str, Any]], member: int | None = None) -> list[dict[str, Any]]:
-    """Créditos de proventos na conta, identificados pelo evento do ativo de mesmo valor em até 5 dias."""
-    scope, params = member_scope(member, joiner="AND")
-    events = [dict(r) for r in rows(
-        "SELECT e.event_date, e.event_type, e.amount_cents, i.ticker FROM investment_event e "
-        "JOIN instrument i ON i.id = e.instrument_id JOIN financial_account a ON a.id = e.account_id "
-        "WHERE e.event_type IN ('DIVIDEND', 'JCP', 'INCOME', 'INTEREST') AND e.amount_cents IS NOT NULL" + scope, params,
-    )]
+    """Proventos recebidos: eventos da corretora (fonte primária) mais créditos em conta sem par.
+
+    Quando a corretora acumula proventos em saldo separado (ex.: Saldo de Investimentos do Nubank) em vez de
+    creditar 1-para-1 na conta corrente, o fato gerador segue em investment_event. Créditos em conta categorizados
+    como Proventos que casam em valor e em até 5 dias com um evento não entram em dobro; os sem par (ex.:
+    rendimento de aplicação automática ou histórico sem evento) continuam na lista.
+    """
+    tickers = {int(r["id"]): str(r["ticker"]) for r in rows("SELECT id, ticker FROM instrument")}
+    output: list[dict[str, Any]] = []
     free: dict[int, list[dict[str, Any]]] = defaultdict(list)
-    for e in events:
-        free[abs(int(e["amount_cents"]))].append(e)
-    output = []
-    for t in sorted((t for t in transactions if t["category"] == "Proventos" and t["amount_cents"] > 0),
-                    key=lambda t: t["transaction_date"], reverse=True):
-        day = date.fromisoformat(t["transaction_date"])
-        candidates = [e for e in free.get(int(t["amount_cents"]), [])
-                      if abs((date.fromisoformat(e["event_date"]) - day).days) <= 5]
-        match = min(candidates, key=lambda e: abs((date.fromisoformat(e["event_date"]) - day).days), default=None)
+    for evs in chosen_events(member).values():
+        for e in evs:
+            if e["event_type"] not in INCOME or e["amount_cents"] is None:
+                continue
+            amount = abs(int(e["amount_cents"]))
+            if not amount:
+                continue
+            kind = INCOME_EVENTS.get(e["event_type"], "Provento")
+            entry = {
+                "d": e["event_date"],
+                "account": e["account_name"],
+                "amount": amount,
+                "ticker": tickers.get(int(e["instrument_id"])),
+                "kind": kind,
+                "description": kind,
+            }
+            output.append(entry)
+            free[amount].append(entry)
+
+    for t in sorted(
+        (t for t in transactions if t["category"] == "Proventos" and t["amount_cents"] > 0),
+        key=lambda t: t["transaction_date"],
+        reverse=True,
+    ):
+        amount = int(t["amount_cents"])
+        day = _iso_ord(t["transaction_date"])
+        candidates = [e for e in free.get(amount, []) if abs(_iso_ord(e["d"]) - day) <= 5]
+        match = min(candidates, key=lambda e: abs(_iso_ord(e["d"]) - day), default=None)
         if match:
-            free[int(t["amount_cents"])].remove(match)
+            free[amount].remove(match)
+            continue
         output.append({
-            "d": t["transaction_date"], "account": t["account_name"], "amount": int(t["amount_cents"]),
-            "ticker": match["ticker"] if match else None,
-            "kind": INCOME_EVENTS.get(match["event_type"], "Provento") if match else None,
+            "d": t["transaction_date"],
+            "account": t["account_name"],
+            "amount": amount,
+            "ticker": None,
+            "kind": None,
             "description": t["description"],
         })
+
+    output.sort(key=lambda item: (item["d"], item["amount"]), reverse=True)
     return output
 
 

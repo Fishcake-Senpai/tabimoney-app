@@ -11,6 +11,12 @@ base (sempre por migração automática) e o contrato da CLI.
 
 ## [Não lançado]
 
+## [0.23.2] - 2026-12-29
+
+### Corrigido
+- **Proventos retidos no Saldo de Investimentos (ex.: nova regra do Nubank)**: a aba **Investimentos › Proventos** (`/rendimentos`) passou a usar os eventos de proventos da corretora (`investment_event`, com a deduplicação por prioridade de fonte do `Book`) como fonte primária, complementando com créditos em conta categorizados como `Proventos` que não tenham par em até 5 dias. Com isso, dividendos, JCP e rendimentos aparecem na data de pagamento com o ativo identificado mesmo quando ficam acumulados na corretora ou são resgatados em lote como transferência própria, sem duplicar os meses anteriores.
+- **Demonstração (`/conciliacao`)**: a transferência sem par de exemplo foi movida de 2 meses para 1 mês atrás para nunca expirar da janela de 60 dias.
+
 ## [0.23.1] - 2026-12-23
 
 ### Alterado
@@ -507,7 +513,8 @@ base (sempre por migração automática) e o contrato da CLI.
 - Carteira com preço médio e rentabilidade pelo método de cotas.
 - Base SQLite local com backup e restauração.
 
-[Não lançado]: https://github.com/Fishcake-Senpai/tabimoney-app/compare/v0.23.1...HEAD
+[Não lançado]: https://github.com/Fishcake-Senpai/tabimoney-app/compare/v0.23.2...HEAD
+[0.23.2]: https://github.com/Fishcake-Senpai/tabimoney-app/compare/v0.23.1...v0.23.2
 [0.23.1]: https://github.com/Fishcake-Senpai/tabimoney-app/compare/v0.23.0...v0.23.1
 [0.23.0]: https://github.com/Fishcake-Senpai/tabimoney-app/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/Fishcake-Senpai/tabimoney-app/compare/v0.21.0...v0.22.0

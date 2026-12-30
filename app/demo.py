@@ -412,7 +412,7 @@ class _Seeder:
             buy(2, 4, 13, "Airbnb", 92000, 92000, "Viagem")
             self.tx(con, 2, _month_day(today, 1, 20), "Estorno Amazon Marketplace", 8990, "Compras")
             card_by_month[(2, 1)] = card_by_month.get((2, 1), 0) + 8990
-            self.tx(con, 1, _month_day(today, 2, 25), "Transferência para conta Inter", -50000, "Transferência própria")
+            self.tx(con, 1, _month_day(today, 1, 25), "Transferência para conta Inter", -50000, "Transferência própria")
             self.tx(con, 2, today, "iFood *Restaurante", -4790, "Alimentação", status="PENDING")
             self.tx(con, 5, today + timedelta(days=30), "Magazine Luiza 3/10", -18900, "Compras", status="PENDING")
             # fatura: no dia 10, a conta paga o cartão do mês anterior
