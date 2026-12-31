@@ -838,6 +838,18 @@ class _Seeder:
             ],
         }, default_author="agente")
 
+    def connections_health(self) -> None:
+        """Os bancos sincronizados hoje, um deles com a autorização perto de vencer, e o backup semanal em dia."""
+        from app.services import conexoes, copias
+
+        now = datetime.now().astimezone()
+        for item_id, days in ((ITEM_LUCAS, 240), (ITEM_MARINA, 9), (ITEM_XP, 180)):
+            conexoes.record(item_id, "success", "Sincronização concluída.", {
+                "status": "UPDATED", "executionStatus": "SUCCESS", "lastUpdatedAt": now.isoformat(),
+                "consentExpiresAt": (now + timedelta(days=days)).isoformat(),
+            })
+        db.set_setting(copias.KEY_LAST, (now - timedelta(days=2)).isoformat(timespec="seconds"))
+
     def history(self) -> None:
         now = datetime.now().isoformat(sep=" ", timespec="seconds")
         with db.transaction() as con:
@@ -1026,5 +1038,6 @@ def seed(today: date | None = None) -> None:
     seeder.plans(partner, quarters)
     seeder.taxes(partner)
     seeder.history()
+    seeder.connections_health()
     seeder.recurring_bills()
     seeder.patrimonio_bens(partner)

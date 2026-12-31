@@ -11,6 +11,12 @@ base (sempre por migração automática) e o contrato da CLI.
 
 ## [Não lançado]
 
+### Adicionado
+- **Backup que abre em outro computador**: com a **senha do backup** (Configurações › Dados e backup), a cópia sai em `.tabimoney`, leva os comprovantes e restaura em qualquer computador com o Tabimoney.
+- **Backup semanal** automático, com as últimas 8 cópias. Com a senha criada, dá para escolher a pasta, como um disco externo ou a nuvem.
+- **Sincronização diária dos bancos**, logo depois de abrir o app. Dá para desligar em Configurações › Open Finance.
+- **Avisos de conexão em Revisar** e em Configurações: autorização vencida ou perto de vencer, falha na sincronização e banco sem dados novos. Os agentes recebem os mesmos avisos em `avisos_conexao`, na ferramenta `status`.
+
 ### Alterado
 - **Navegação nova**: seis lugares no menu (Início, Gastos, Investimentos, Bens, Impostos e Revisar). **Patrimônio** agora se chama **Bens**. Os endereços das telas não mudaram.
 - **Revisar** (`/revisar`): reúne o que pede atenção, com abas para pendências, sugestões da IA e análises. O número no menu substitui o sino.
@@ -25,6 +31,8 @@ base (sempre por migração automática) e o contrato da CLI.
 - **Ativos**: posições encerradas ficam em uma lista à parte, com o resultado da venda.
 
 ### Corrigido
+- **Backup de versão anterior** era recusado na restauração. Agora ele passa pelas migrações e entra.
+- **Autorização vencida na Pluggy** devolve listas vazias, e a sincronização zerava a renda fixa e trocava o nome das contas. Agora conta como falha e os dados ficam.
 - Os botões **Novo lançamento** e **Nova conta fixa** não abriam o formulário.
 - Valores longos apareciam cortados com reticências nos cards do celular.
 - **Projeção do orçamento**: aluguel, assinatura, parcela e conta fixa eram multiplicados pelo ritmo do mês e viravam alarme falso. Agora contam uma vez, e o fixo que ainda não caiu entra pelo valor de sempre.

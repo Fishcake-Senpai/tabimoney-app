@@ -501,6 +501,13 @@ def ultimas_atualizacoes() -> dict[str, Any]:
     return {r["source"]: {"quando": r["quando"], "situacao": r["status"]} for r in found}
 
 
+def avisos_conexao() -> list[dict[str, str]]:
+    """Bancos parados, com falha ou com a autorização vencendo: os mesmos avisos de Revisar."""
+    from app.services import conexoes
+
+    return [{"aviso": p["title"], "o_que_fazer": p["sub"]} for p in conexoes.problems()]
+
+
 # ---------------------------------------------------------------- imposto de renda
 # O IR é por pessoa: sem titular, vale o principal. Os serviços trabalham em centavos; aqui tudo vira reais.
 

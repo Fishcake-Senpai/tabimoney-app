@@ -1,7 +1,7 @@
 """Criptografia da base local com SQLCipher e migração verificada do SQLite plaintext.
 
 A chave é aleatória (32 bytes) e fica no cofre nativo do sistema. O dia a dia usa a chave raw, sem KDF por
-conexão; o KDF de 256 mil iterações fica para o backup portátil com passphrase (Fase 2).
+conexão; o KDF de 256 mil iterações fica para o backup portátil com senha (`Passphrase`, app/services/copias.py).
 
 Toda conexão passa por `connect()`, que aplica o perfil criptográfico antes de qualquer consulta. A migração de
 uma base antiga acontece uma vez, com cópia plaintext, `sqlcipher_export`, fingerprint lógico e troca atômica.
@@ -17,6 +17,7 @@ import sqlite3
 import struct
 import threading
 import time
+import unicodedata
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime
@@ -71,6 +72,26 @@ class DatabaseKey:
 
     def __repr__(self) -> str:  # nunca mostrar a chave em log/traceback
         return "DatabaseKey(***)"
+
+
+@dataclass(frozen=True)
+class Passphrase:
+    """Senha do backup portátil. O SQLCipher deriva a chave dela (PBKDF2-HMAC-SHA512, 256 mil iterações, com sal)."""
+
+    text: str
+
+    @property
+    def normalized(self) -> str:
+        # "ã" pode vir como um ou dois caracteres conforme o teclado e o sistema; a senha é a mesma
+        return unicodedata.normalize("NFC", self.text)
+
+    @property
+    def pragma(self) -> str:
+        escaped = self.normalized.replace("'", "''")
+        return f"PRAGMA key = '{escaped}'"
+
+    def __repr__(self) -> str:
+        return "Passphrase(***)"
 
 
 @dataclass(frozen=True)
@@ -262,7 +283,7 @@ def clear_key_cache() -> None:
         _KEY_CACHE.clear()
 
 
-def _pragma_batch(connection: sqlcipher3.Connection, key: DatabaseKey) -> None:
+def _pragma_batch(connection: sqlcipher3.Connection, key: DatabaseKey | Passphrase) -> None:
     connection.execute(key.pragma)
     connection.execute("PRAGMA cipher_compatibility = 4")
     connection.execute(f"PRAGMA cipher_page_size = {CIPHER_PAGE_SIZE}")
@@ -279,7 +300,7 @@ def _pragma_batch(connection: sqlcipher3.Connection, key: DatabaseKey) -> None:
     connection.execute("PRAGMA trusted_schema = OFF")
 
 
-def connect(path: Path, key: DatabaseKey, timeout: int = 20, verify: bool = True) -> sqlcipher3.Connection:
+def connect(path: Path, key: DatabaseKey | Passphrase, timeout: int = 20, verify: bool = True) -> sqlcipher3.Connection:
     """Abre uma conexão criptografada já com o perfil aplicado.
 
     `verify=True` faz a consulta que confere a chave; o fluxo normal do app chama `prepare_database()` uma vez e
@@ -436,6 +457,33 @@ def encrypt_copy(source: Path, destination: Path, key: DatabaseKey) -> None:
     connection.close()
     _chmod_private(destination)
     _fsync_file(destination)
+
+
+def export_copy(source: Path, source_key: DatabaseKey | Passphrase, destination: Path,
+                destination_key: DatabaseKey | Passphrase) -> str:
+    """Copia uma base criptografada trocando a chave (do cofre para a senha, ou o contrário) e devolve o
+    fingerprint da origem. A origem precisa estar parada: uma cópia, nunca a base em uso."""
+    destination.unlink(missing_ok=True)
+    connection = connect(source, source_key)
+    try:
+        if connection.execute("PRAGMA cipher_integrity_check").fetchall():
+            raise DatabaseCryptoError("A verificação de autenticação da base criptografada falhou.")
+        expected = fingerprint(connection)
+        secret = (f"x'{destination_key.hex}'" if isinstance(destination_key, DatabaseKey)
+                  else destination_key.normalized)
+        connection.execute("ATTACH DATABASE ? AS destino KEY ?", (str(destination), secret))
+        connection.execute("SELECT sqlcipher_export('destino')")
+        connection.commit()
+        connection.execute("DETACH DATABASE destino")
+    except sqlcipher3.DatabaseError as exc:
+        connection.close()
+        destination.unlink(missing_ok=True)
+        raise DatabaseCryptoError("Não foi possível copiar a base criptografada.") from exc
+    finally:
+        connection.close()
+    _chmod_private(destination)
+    _fsync_file(destination)
+    return expected
 
 
 def migrate_plaintext(path: Path, key: DatabaseKey) -> MigrationResult:
