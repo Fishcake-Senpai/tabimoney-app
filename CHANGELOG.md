@@ -15,6 +15,10 @@ base (sempre por migração automática) e o contrato da CLI.
 - **Próximos dias**, em Gastos: quanto do saldo está livre até o próximo salário e quanto isso dá por dia, com faturas, parcelas, contas fixas, o que costuma sair todo mês, DARF e salário esperado, dia a dia. O Início mostra o resumo, e Revisar avisa quando o saldo não vai dar. Também no MCP (`proximos_dias`) e na CLI (`proximos-dias`).
 - **Aviso de assinatura que subiu de preço**, em Próximos dias e em Revisar, com quanto custa a mais por ano. **Está certo** aceita o preço novo.
 - **Faturas do cartão pelo Open Finance**: vencimento, fechamento e valor, nos bancos que informam. Nos outros, o vencimento é estimado pelos pagamentos e pode ser acertado em Próximos dias.
+
+## [0.24.0] - 2026-12-31
+
+### Adicionado
 - **Reembolso ligado à compra**: em Lançamentos, ligue o Pix ou estorno que voltou à compra. Pagou R$ 200 e recebeu R$ 150, o gasto conta como R$ 50 no mês e na categoria da compra, e a entrada deixa de ser receita. Vale para gastos, orçamento, relatório, CSV (coluna **Valor após reembolso**) e deduções do Imposto de Renda. Também no MCP (`gastos_ligar_reembolso` e `gastos_desligar_reembolso`) e na CLI.
 - **Backup que abre em outro computador**: com a **senha do backup** (Configurações › Dados e backup), a cópia sai em `.tabimoney`, leva os comprovantes e restaura em qualquer computador com o Tabimoney.
 - **Backup semanal** automático, com as últimas 8 cópias. Com a senha criada, dá para escolher a pasta, como um disco externo ou a nuvem.
@@ -27,7 +31,6 @@ base (sempre por migração automática) e o contrato da CLI.
 - **Botão Adicionar** em toda tela: importar arquivo, novo lançamento, conta fixa, bem ou aporte na previdência.
 - **Menu Casa**, no pé do menu lateral: titular, sincronizar, configurações, atualizações e encerrar. A barra do topo saiu.
 - **Menos abas**: em Gastos, **Planejamento** junta orçamento e contas fixas; em Investimentos, **Ativos** junta ações e FIIs, renda fixa e previdência.
-
 - **Lançamentos**: filtros por conta, período e valor, que também valem para o CSV. O botão **Novo lançamento** saiu do cabeçalho; ele está em **Adicionar**.
 - **Orçamento**: situação nova **Perto do limite**, para a meta que chegou ao percentual de aviso mas deve fechar o mês dentro do limite. **Em risco** fica só para quando a projeção passa do limite.
 - **Contas fixas**: botão **Editar**, campo de nota e opção **O valor varia todo mês** (luz, água), também no MCP (`valor_variavel`) e na CLI (`--valor-variavel`).
@@ -549,7 +552,8 @@ base (sempre por migração automática) e o contrato da CLI.
 - Carteira com preço médio e rentabilidade pelo método de cotas.
 - Base SQLite local com backup e restauração.
 
-[Não lançado]: https://github.com/Fishcake-Senpai/tabimoney-app/compare/v0.23.2...HEAD
+[Não lançado]: https://github.com/Fishcake-Senpai/tabimoney-app/compare/v0.24.0...HEAD
+[0.24.0]: https://github.com/Fishcake-Senpai/tabimoney-app/compare/v0.23.2...v0.24.0
 [0.23.2]: https://github.com/Fishcake-Senpai/tabimoney-app/compare/v0.23.1...v0.23.2
 [0.23.1]: https://github.com/Fishcake-Senpai/tabimoney-app/compare/v0.23.0...v0.23.1
 [0.23.0]: https://github.com/Fishcake-Senpai/tabimoney-app/compare/v0.22.0...v0.23.0
