@@ -1,10 +1,11 @@
 {% extends "base.html" %}
-{% from "_ui.html" import icon, stat, delta_chip, invest_tabs, ranges, modal, hint %}
+{% from "_ui.html" import page_tools, icon, stat, delta_chip, invest_tabs, ranges, modal, hint %}
 {% block title %}Previdência{% endblock %}
 {% block content %}
 <div class="page-head">
   <div><h1>Investimentos</h1></div>
   <div class="actions"><button class="btn" type="button" data-dialog="dlg-registrar">{{ icon("plus") }}Registrar saldo</button></div>
+  {{ page_tools() }}
 </div>
 {{ invest_tabs("previdencia") }}
 

@@ -52,35 +52,38 @@ Reimportar o mesmo arquivo não duplica nada. A tabela completa está em
 
 | Quando | O que fazer |
 |---|---|
-| Todo dia (ou quando abrir) | Clique em **Sincronizar** no topo. O agendador também busca cotações depois das 19h30 enquanto o app estiver aberto. |
+| Todo dia (ou quando abrir) | Abra o menu **Casa**, no pé do menu lateral, e clique em **Sincronizar**. O agendador também busca cotações depois das 19h30 enquanto o app estiver aberto. |
 | Uma vez por mês | Veja **Gastos › Resumo**, ajuste categorias e confira o **Orçamento**. |
 | A cada aporte | Consulte **Investimentos › Metas** para ver onde o próximo aporte faz diferença. |
 | A cada balanço | Rode a análise trimestral dos ativos que você acompanha. |
-| Em março e abril | Abra **Imposto de renda** e confira a estimativa e a declaração. |
+| Em março e abril | Abra **Impostos** e confira a estimativa e a declaração. |
 
 ## Onde fica cada coisa
 
 | Menu | Para quê |
 |---|---|
 | **Início** | Patrimônio, variação, gastos do mês, investimentos, saldo em conta, últimos lançamentos e o que pede atenção. |
-| **Gastos** | Resumo por categoria, lançamentos, orçamento e relatório do período. |
-| **Investimentos** | Carteira, ações e FIIs, renda fixa, previdência, proventos e metas. |
-| **Sugestões** | Recomendações do orçamento e da carteira, prontas para aplicar. |
-| **Imposto de renda** | Estimativa, ações e fundos, deduções e declaração. |
-| **Configurações** | Conexões, titulares, categorias, regras, atualizações, tema e conexão com a IA. |
-| **Importar** | Arquivos, backup e restauração. |
+| **Gastos** | Resumo por categoria, lançamentos, planejamento (orçamento e contas fixas) e relatório do período. |
+| **Investimentos** | Resumo, ativos (ações e FIIs, renda fixa e previdência), proventos e metas. |
+| **Bens** | Imóveis, veículos e outros bens, com avaliações e custos. |
+| **Impostos** | Estimativa, ações e fundos, deduções e declaração do Imposto de Renda. |
+| **Revisar** | Tudo o que pede atenção: pendências, avisos dos ativos, sugestões e análises da IA, versão nova. |
+| **Casa** (pé do menu) | Trocar de titular, sincronizar, configurações, atualizações e encerrar. |
+| **Configurações** (menu Casa) | Conexões, titulares, categorias, regras, atualizações, tema e conexão com a IA. |
+| **Adicionar** (alto de cada tela) | Importar arquivo, novo lançamento, conta fixa, bem ou aporte na previdência. |
 
-O sino no topo abre **Pendências**: divergências de conciliação, transferências próprias sem o outro lado, avisos
-dos ativos e atualizações.
+O número ao lado de **Revisar** diz quantas coisas pedem atenção. Em **Revisar › Pendências** ficam as divergências de
+conciliação, as transferências próprias sem o outro lado e os avisos dos ativos. No celular, Bens, Impostos e o menu
+Casa ficam em **Mais**.
 
 ## Dicas para começar bem
 
 - **Esconda os valores** com o ícone de olho quando estiver em um lugar público. O app lembra a preferência.
 - **Cadastre a outra pessoa da casa** em **Configurações › Titulares** antes de conectar as contas dela. O seletor
-  **Casa / pessoa** no topo filtra todas as telas.
+  **Casa / pessoa** no menu Casa filtra todas as telas.
 - **Corrija categorias uma vez:** ao trocar a categoria de um lançamento, marque **Usar sempre** para criar uma
   regra. Sincronizações futuras não desfazem a correção.
-- **Defina as metas de gastos** em **Gastos › Orçamento**. Sem metas, o app sugere limites pela média dos últimos
+- **Defina as metas de gastos** em **Gastos › Planejamento**. Sem metas, o app sugere limites pela média dos últimos
   três meses.
 - **Conecte a IA** em **Configurações › Conectar à IA** se quiser pedir análises e correções em linguagem natural.
 

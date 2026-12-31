@@ -134,7 +134,7 @@ def is_newer(version: str | None) -> bool:
 
 
 def status() -> dict[str, Any] | None:
-    """O aviso a mostrar no topo das páginas, ou None (desligado, em dia ou dispensado)."""
+    """O aviso a mostrar no Início e em Revisar, ou None (desligado, em dia ou dispensado)."""
     if not enabled():
         return None
     info = latest()

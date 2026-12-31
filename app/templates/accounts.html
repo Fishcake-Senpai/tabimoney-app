@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_ui.html" import icon, stat, delta_chip, chip, progress, cat_icon, gastos_tabs, modal, hint, empty, ranges %}
+{% from "_ui.html" import page_tools, icon, stat, delta_chip, chip, progress, cat_icon, gastos_tabs, modal, hint, empty, ranges %}
 {% block title %}Gastos{% endblock %}
 {% block content %}
 <div class="page-head">
@@ -12,6 +12,7 @@
     <button class="btn btn-sm" type="button" data-dialog="dlg-relatorio">{{ icon("download") }}Relatório</button>
   </div>
   {% endif %}
+  {{ page_tools() }}
 </div>
 {{ gastos_tabs("resumo") }}
 

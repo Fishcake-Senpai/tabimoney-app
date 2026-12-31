@@ -1,7 +1,8 @@
 {% extends "base.html" %}
-{% from "_ui.html" import icon, marca, stat, delta_chip, ranges, progress, cat_icon, empty %}
+{% from "_ui.html" import page_tools, icon, marca, stat, delta_chip, ranges, progress, cat_icon, empty %}
 {% block title %}Início{% endblock %}
 {% block content %}
+{% include "_update_banner.html" %}
 {% if not has_data %}
 <section class="welcome">
   {{ marca(80) }}
@@ -29,6 +30,7 @@
 {% else %}
 <div class="page-head">
   <div><h1>Olá{% if display_name %}, {{ display_name }}{% endif %}!</h1><div class="sub">{{ long_date()|capitalize }}</div></div>
+  {{ page_tools() }}
 </div>
 
 <section class="grid">
@@ -82,7 +84,7 @@
     {% else %}{{ empty("receipt", "Nenhum lançamento ainda.", "/importar", "Importar extrato") }}{% endif %}
   </article>
   <article class="card span-4">
-    <div class="card-head"><h2 class="card-title">Pede sua atenção</h2>{% if attention %}<span class="chip">{{ attention|length }}</span>{% endif %}</div>
+    <div class="card-head"><h2 class="card-title">Pede sua atenção</h2><a class="link" href="/revisar">Revisar {{ icon("arrow-right") }}</a></div>
     {% if attention %}
     <div class="inbox">
       {% for item in attention %}

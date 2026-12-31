@@ -1,11 +1,13 @@
 {% extends "base.html" %}
-{% from "_ui.html" import icon, badge, empty %}
+{% from "_ui.html" import page_tools, revisar_tabs, icon, badge, empty %}
 {% block title %}Análises{% endblock %}
 {% set verdict = {'barata': 'ok', 'justa': 'neutral', 'cara': 'warn'} %}
 {% block content %}
 <div class="page-head">
-  <div><div class="crumb"><a href="/recomendacoes">Sugestões</a> / Análises</div><h1>Análises</h1><div class="sub">Todos os relatórios da IA, guardados por período.</div></div>
+  <div><h1>Revisar</h1><div class="sub">Todos os relatórios da IA, guardados por período.</div></div>
+  {{ page_tools() }}
 </div>
+{{ revisar_tabs("analises") }}
 
 <form method="get" action="/analises" class="toolbar list-toolbar">
   <label class="search">{{ icon("search") }}<input type="search" name="ticker" value="{{ ticker }}" placeholder="Ticker" aria-label="Filtrar por ticker"></label>

@@ -1,10 +1,11 @@
 {% extends "base.html" %}
-{% from "_ui.html" import icon, stat, badge, invest_tabs, modal, hint, empty, ranges %}
+{% from "_ui.html" import page_tools, icon, stat, badge, invest_tabs, modal, hint, empty, ranges %}
 {% block title %}Proventos{% endblock %}
 {% block content %}
 <div class="page-head">
   <div><h1>Investimentos</h1></div>
   <div class="actions"><button class="btn" type="button" data-dialog="dlg-cdi">{{ icon("sliders-horizontal") }}Quanto cada conta rende</button></div>
+  {{ page_tools() }}
 </div>
 {{ invest_tabs("proventos") }}
 

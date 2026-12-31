@@ -78,4 +78,4 @@ Uma mensagem curta, nesta ordem:
 5. **Próximo aporte:** para onde vai, segundo as metas.
 6. **Orçamento:** gasto × metas no mês, as 3 principais sugestões e a economia estimada.
 7. **IR:** DARF a pagar, PGBL que falta (no fim do ano) ou a declaração (março a maio), se houver.
-8. **Onde ver:** Sugestões, página de cada ativo, Investimentos › Metas e Gastos › Orçamento.
+8. **Onde ver:** Revisar, página de cada ativo, Investimentos › Metas e Gastos › Planejamento.

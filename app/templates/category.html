@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_ui.html" import icon, stat, chip, badge, progress, cat_icon, hint, ranges %}
+{% from "_ui.html" import page_tools, icon, stat, chip, badge, progress, cat_icon, hint, ranges %}
 {% from "_transactions.html" import tx_rows, tx_drawer with context %}
 {% set d = detail %}
 {% block title %}{{ d.category }}{% endblock %}
@@ -14,6 +14,7 @@
       {% for c in other_categories %}<option value="/contas/gastos/{{ c|urlencode }}"{% if c == d.category %} selected{% endif %}>{{ c }}</option>{% endfor %}
     </select>
   </div>
+  {{ page_tools() }}
 </div>
 
 <section class="card hero-card chart-block">

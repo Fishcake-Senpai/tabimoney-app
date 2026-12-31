@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_ui.html" import icon, gastos_tabs, stat, badge, modal, empty, cat_icon %}
+{% from "_ui.html" import page_tools, icon, gastos_tabs, stat, badge, modal, empty, cat_icon %}
 {% block title %}Contas fixas{% endblock %}
 {% set status_map = {'pago': ('ok', 'Baixada'), 'pendente': ('warn', 'A vencer'), 'atrasado': ('err', 'Atrasada')} %}
 {% block content %}
@@ -10,8 +10,9 @@
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <button class="btn btn-ghost btn-sm" type="submit">{{ icon("refresh-cw", "i-sm") }}Conciliar agora</button>
     </form>
-    <button class="btn btn-primary btn-sm" type="button" data-dialog="nova-fixa">{{ icon("plus", "i-sm") }}Nova conta fixa</button>
+    <button class="btn btn-sm" type="button" data-dialog="dlg-nova-fixa">{{ icon("plus", "i-sm") }}Nova conta fixa</button>
   </div>
+  {{ page_tools() }}
 </div>
 {{ gastos_tabs("fixas") }}
 
@@ -19,7 +20,7 @@
 <div class="card empty">
   <h2>Nenhuma conta fixa cadastrada</h2>
   <p>Cadastre aluguel, internet, academia ou assinaturas. O app acompanha o vencimento e dá baixa sozinho quando o lançamento chegar.</p>
-  <div class="actions"><button class="btn btn-primary" type="button" data-dialog="nova-fixa">Cadastrar primeira conta fixa</button></div>
+  <div class="actions"><button class="btn btn-primary" type="button" data-dialog="dlg-nova-fixa">Cadastrar primeira conta fixa</button></div>
 </div>
 {% else %}
 <section class="stats">

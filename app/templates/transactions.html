@@ -1,12 +1,12 @@
 {% extends "base.html" %}
-{% from "_ui.html" import icon, gastos_tabs, modal %}
+{% from "_ui.html" import page_tools, icon, gastos_tabs, modal %}
 {% from "_transactions.html" import tx_rows, tx_drawer with context %}
 {% block title %}Lançamentos{% endblock %}
 {% block content %}
 <div class="page-head">
   <div><h1>Gastos</h1></div>
   <div class="actions">
-    <button class="btn btn-primary btn-sm" type="button" data-dialog="novo-tx">{{ icon("plus", "i-sm") }}Novo lançamento</button>
+    <button class="btn btn-sm" type="button" data-dialog="dlg-novo-tx">{{ icon("plus", "i-sm") }}Novo lançamento</button>
     <a class="btn btn-ghost btn-sm" href="/csv/lancamentos.csv{% if show_ignored %}?ignorados=1{% endif %}">{{ icon("download", "i-sm") }}Exportar CSV</a>
     {% if show_ignored %}
     <a class="btn btn-ghost btn-sm" href="/contas/lancamentos">Ocultar ignorados</a>
@@ -14,6 +14,7 @@
     <a class="btn btn-ghost btn-sm" href="/contas/lancamentos?ignorados=1">{{ icon("eye-off", "i-sm") }}Mostrar ignorados</a>
     {% endif %}
   </div>
+  {{ page_tools() }}
 </div>
 {{ gastos_tabs("lancamentos") }}
 
@@ -22,7 +23,7 @@
   <h2>Nenhum lançamento</h2>
   <p>Importe o extrato da conta e a fatura do cartão, conecte o Open Finance ou registre um lançamento à mão.</p>
   <div class="actions">
-    <button class="btn btn-primary" type="button" data-dialog="novo-tx">Novo lançamento</button>
+    <button class="btn btn-primary" type="button" data-dialog="dlg-novo-tx">Novo lançamento</button>
     <a class="btn btn-ghost" href="/importar">Importar</a>
   </div>
 </div>

@@ -53,7 +53,7 @@ maioria dos ativos não tem tese, faça as análises primeiro ou avise o usuári
 9. **Gravação:** `recomendacoes_importar` com o conjunto (exemplo em `tabimoney://exemplos/recomendacoes`), `period`
    no formato `3T26`. O mesmo período substitui a versão; os anteriores ficam no histórico.
 10. **Resposta ao usuário:** três a cinco bullets (para onde vai o aporte, o que fica parado e por quê, venda só se
-    houver tese quebrada), a carteira-modelo mais próxima da dele e a lembrança de que tudo está em **Sugestões**.
+    houver tese quebrada), a carteira-modelo mais próxima da dele e a lembrança de que tudo está em **Revisar › Sugestões da IA**.
 
 ## Limites
 

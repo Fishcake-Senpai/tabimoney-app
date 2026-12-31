@@ -12,9 +12,9 @@ A página inicial reúne o retrato do mês:
 - total investido e a variação do dia;
 - saldo em conta e fatura do cartão;
 - últimos lançamentos;
-- o que pede atenção no sino de **Pendências**.
+- o que pede atenção em **Revisar**.
 
-Use o seletor **Casa / pessoa** no topo para ver só as contas de um titular. O ícone de olho esconde os valores.
+Use o seletor **Casa / pessoa** no menu Casa para ver só as contas de um titular. O ícone de olho esconde os valores.
 
 ## Gastos › Resumo
 
@@ -52,7 +52,7 @@ titulares* — não contam como receita nem como despesa.
 
 ## Contas fixas
 
-Em **Gastos › Contas fixas**, cadastre despesas ou receitas recorrentes (semanal, quinzenal, mensal, trimestral ou anual), com ajuste opcional para o próximo dia útil no fim de semana.
+Em **Gastos › Planejamento › Contas fixas**, cadastre despesas ou receitas recorrentes (semanal, quinzenal, mensal, trimestral ou anual), com ajuste opcional para o próximo dia útil no fim de semana.
 
 Quando a cobrança chega por Open Finance ou importação, o app faz a **baixa automática**, trocando o previsto pelo lançamento real sem contar em dobro. O que ainda não caiu aparece como **A vencer** ou **Atrasada**, com opção de dar baixa manual.
 
@@ -66,7 +66,7 @@ compra. O dinheiro que apenas mudou de conta não vira receita nem despesa.
 
 ## Orçamento do mês
 
-Em **Gastos › Orçamento**, cada meta mostra em um card:
+Em **Gastos › Planejamento**, cada meta mostra em um card:
 
 - o que você gastou e o que ainda cabe por dia;
 - a projeção do mês e a situação da meta: **no ritmo**, **em risco** ou **estourou**;
@@ -76,12 +76,12 @@ Em **Gastos › Orçamento**, cada meta mostra em um card:
 Sem metas ainda, o app sugere limites pela média dos seus últimos 3 meses e cria todas com um clique. As metas de
 gastos são da casa, mesmo com mais de um titular.
 
-As recomendações do orçamento aparecem em **Sugestões**: ajustar, criar ou remover meta, ou onde economizar. Você
+As recomendações do orçamento aparecem em **Revisar › Sugestões da IA**: ajustar, criar ou remover meta, ou onde economizar. Você
 aplica com um botão; nada muda sozinho.
 
 ## Pendências e conciliação
 
-O sino no topo abre **Pendências**:
+**Revisar › Pendências** mostra:
 
 - divergências entre saldo e movimentações;
 - transferências próprias sem o outro lado (conta não conectada);

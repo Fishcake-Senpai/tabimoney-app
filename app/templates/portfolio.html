@@ -1,8 +1,8 @@
 {% extends "base.html" %}
-{% from "_ui.html" import icon, stat, delta_chip, chip, badge, ranges, hbars, invest_tabs, hint, empty %}
+{% from "_ui.html" import page_tools, icon, stat, delta_chip, chip, badge, ranges, hbars, invest_tabs, hint, empty %}
 {% block title %}Ações e FIIs{% endblock %}
 {% block content %}
-<div class="page-head"><div><h1>Investimentos</h1></div></div>
+<div class="page-head"><div><h1>Investimentos</h1></div>{{ page_tools() }}</div>
 {{ invest_tabs("carteira") }}
 
 {% if not assets %}
