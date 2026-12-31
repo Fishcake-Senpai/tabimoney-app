@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+{% from "_ui.html" import page_tools, icon, gastos_tabs, modal, empty, cat_icon %}
+{% block title %}Próximos dias{% endblock %}
+{% set origem = {"usuario": "acertado por você", "banco": "informado pelo banco", "pagamentos": "estimado pelos seus pagamentos"} %}
+{% macro event_row(e) -%}
+{% set tag = "a" if e.href else "div" %}
+<{{ tag }} class="row"{% if e.href %} href="{{ e.href }}"{% endif %}>
+  {% if e.category %}{{ cat_icon(e.category) }}{% else %}<span class="row-icon">{{ icon(e.icon) }}</span>{% endif %}
+  <span class="row-main"><span class="row-title">{{ e.title }}</span><span class="row-sub wrap">{{ e.sub }}</span></span>
+  <span class="row-end"><b class="money {{ 'up' if e.cents > 0 }}">{{ e.cents|brl_signed }}</b></span>
+</{{ tag }}>
+{%- endmacro %}
+{% macro event_days(events) -%}
+{% for dia, itens in events|groupby("date") %}
+<h3 class="day-head">{{ dia|day_ahead }}</h3>
+<div class="rows">{% for e in itens %}{{ event_row(e) }}{% endfor %}</div>
+{% endfor %}
+{%- endmacro %}
+
+{% block content %}
+<div class="page-head">
+  <div><h1>Gastos</h1></div>
+  {{ page_tools() }}
+</div>
+{{ gastos_tabs("proximos") }}
+
+{% if not f.has_accounts %}
+<div class="card empty">
+  <h2>Falta o saldo das contas</h2>
+  <p>Conecte o banco pelo Open Finance ou importe um extrato OFX. Com o saldo, o app mostra quanto está livre até o salário.</p>
+  <div class="actions"><a class="btn btn-primary" href="/importar">{{ icon("upload") }}Importar extrato</a></div>
+</div>
+{% else %}
+{% set short = f.free < 0 %}
+{% set quando = "até o salário" if f.salary else "nos próximos 30 dias" %}
+<h2 class="answer">
+  {% if short %}Vão faltar <span class="money">{{ (-f.free)|brl_whole }}</span> {{ "antes do salário" if f.salary else quando }}.
+  <span>O saldo fica negativo em {{ f.negative_date|day_month }}.</span>
+  {% else %}Você tem <span class="money">{{ f.free|brl_whole }}</span> livres {{ quando }}.
+  <span>{% if f.negative_date %}Mas o saldo fica negativo em {{ f.negative_date|day_month }}.
+  {% elif f.days_left == 1 %}Ele deve entrar amanhã, {{ f.until|day_month }}.
+  {% else %}Dá uns <span class="money">{{ f.per_day|brl_whole }}</span> por dia até {{ f.until|day_month }}.{% endif %}</span>{% endif %}
+</h2>
+
+{% if f.cards_without_due %}
+<div class="notice tone-warn">
+  <span class="row-icon">{{ icon("credit-card") }}</span>
+  <div><b>Falta o vencimento de {{ f.cards_without_due|join(", ") }}</b><p>Sem ele, a fatura não entra na conta e o valor livre fica maior do que é. Informe o dia em <a class="link" href="#cartoes">Vencimento dos cartões</a>.</p></div>
+</div>
+{% endif %}
+
+<section class="card">
+  <div class="card-head">
+    <h2 class="card-title">Saldo previsto</h2>
+    <nav class="seg" aria-label="Período">
+      {% for key, label in periods %}<a href="/contas/proximos?dias={{ key }}"{% if key == period %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+    </nav>
+  </div>
+  <dl class="sum-line">
+    <div><dt>Em conta hoje</dt><dd class="money">{{ f.cash|brl }}</dd><small>Sem contar investimentos</small></div>
+    <div><dt>Vai sair {{ quando }}</dt><dd class="money">{{ (-f.out)|brl_signed }}</dd><small>{{ f.payments|plural("pagamento", "pagamentos") }}{% if f.incoming %} · entram <span class="money">{{ f.incoming|brl }}</span>{% endif %}</small></div>
+    <div><dt>{{ "Falta" if short else "Livre" }}</dt><dd class="money {{ 'down' if short else 'up' }}">{{ f.free|abs|brl }}</dd><small>{{ "Para cobrir tudo" if short else "Sem descontar o dia a dia" }}</small></div>
+  </dl>
+  <div class="chart" data-chart="upcoming" data-height="230"></div>
+</section>
+
+<section class="grid upcoming">
+  <article class="card span-7">
+    <div class="card-head"><h2 class="card-title">O que vem por aí</h2></div>
+    {% if events %}
+    {{ event_days(events|selectattr("date", "lt", f.until)|list) }}
+    <div class="sum-bar"><span>{{ "Falta" if short else "Livre" }} {{ "antes do salário" if f.salary else quando }}</span><b class="money">{{ f.free|abs|brl }}</b></div>
+    {{ event_days(events|selectattr("date", "ge", f.until)|list) }}
+    {% else %}{{ empty("calendar", "Nada previsto ainda. Cadastre as contas fixas para elas entrarem aqui.", "/contas/fixas", "Contas fixas") }}{% endif %}
+  </article>
+
+  <div class="span-5 stack">
+    {% if short %}
+    <article class="card">
+      <div class="card-head"><h2 class="card-title">De onde pode vir</h2><a class="link" href="/renda-fixa">Renda fixa {{ icon("arrow-right") }}</a></div>
+      <p class="muted">Para não ficar no vermelho, deixe o dinheiro na conta antes de {{ f.negative_date|day_month }}.</p>
+      {% if f.reserves %}
+      <div class="rows">{% for r in f.reserves %}<a class="row" href="/renda-fixa"><span class="row-icon">{{ icon("piggy-bank") }}</span><span class="row-main"><span class="row-title">{{ r.name }}</span><span class="row-sub">{{ r.account }}</span></span><span class="row-end"><b class="money">{{ r.gross|brl }}</b></span></a>{% endfor %}</div>
+      {% endif %}
+    </article>
+    {% endif %}
+    {% if f.rises %}
+    <article class="card" id="aumentos">
+      <div class="card-head"><h2 class="card-title">Subiu de preço</h2></div>
+      {% for r in f.rises %}
+      <div class="rise">
+        <span class="row-icon tone-warn">{{ icon("trending-up") }}</span>
+        <div>
+          <b>{{ r.name }} subiu <span class="money">{{ (r.new - r.old)|price(r.currency) }}</span></b>
+          <p>De <span class="money">{{ r.old|price(r.currency) }}</span> para <span class="money">{{ r.new|price(r.currency) }}</span> por mês, desde {{ r.since|day_month }}. São <span class="money">{{ r.yearly|price(r.currency) }}</span> a mais por ano.</p>
+          <div class="actions">
+            <form method="post" action="/contas/proximos/ciente">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="rise_id" value="{{ r.id }}">
+              <button class="btn btn-sm" type="submit">Está certo</button>
+            </form>
+            <a class="btn btn-sm" href="{{ r.name|charges_url }}">Ver cobranças</a>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </article>
+    {% endif %}
+    {% if f.subscriptions %}
+    <article class="card">
+      <div class="card-head"><h2 class="card-title">Suas assinaturas</h2><span class="card-note money">{{ f.subscriptions|sum(attribute="amount")|brl }} por mês</span></div>
+      <div class="rows">
+        {% for s in f.subscriptions %}
+        <a class="row" href="{{ s.name|charges_url }}">
+          {{ cat_icon(s.category) }}
+          <span class="row-main"><span class="row-title">{{ s.name }}</span><span class="row-sub">Dia {{ s.day }} · {{ s.account_name }}</span></span>
+          <span class="row-end"><b class="money">{{ s.amount|brl }}</b>{% if s.rise %}<small class="money">era {{ s.rise.old|price(s.rise.currency) }}</small>{% endif %}</span>
+        </a>
+        {% endfor %}
+      </div>
+    </article>
+    {% endif %}
+    {% if next_installments %}
+    <article class="card">
+      <div class="card-head"><h2 class="card-title">Parcelas nas próximas faturas</h2></div>
+      <div class="rows">
+        {% for i in next_installments %}
+        <div class="row">
+          {{ cat_icon(i.category) }}
+          <span class="row-main"><span class="row-title">{{ i.name }}</span><span class="row-sub wrap">Parcela {{ i.number }} de {{ i.total }} · fatura de {{ i.due|day_month }}</span></span>
+          <span class="row-end"><b class="money">{{ i.cents|brl }}</b></span>
+        </div>
+        {% endfor %}
+      </div>
+    </article>
+    {% endif %}
+    {% if f.cards %}
+    <article class="card" id="cartoes">
+      <div class="card-head"><h2 class="card-title">Vencimento dos cartões</h2></div>
+      <div class="rows">
+        {% for c in f.cards %}
+        <div class="row">
+          <span class="row-icon">{{ icon("credit-card") }}</span>
+          <span class="row-main"><span class="row-title">{{ c.name }}</span><span class="row-sub wrap">{% if c.due_day %}Dia {{ c.due_day }}, {{ origem[c.origin] }}{% else %}Não informado{% endif %}</span></span>
+          <span class="row-end"><button class="icon-btn icon-btn-sm" type="button" data-dialog="dlg-cartao-{{ c.id }}" aria-label="Acertar o vencimento de {{ c.name }}">{{ icon("pencil", "i-sm") }}</button></span>
+        </div>
+        {% endfor %}
+      </div>
+    </article>
+    {% endif %}
+  </div>
+</section>
+<p class="footnote">O gasto do dia a dia não é descontado. As compras de hoje no cartão entram na próxima fatura, e a previsão muda quando você sincroniza ou importa.</p>
+{% for c in f.cards %}
+{% call modal("cartao-" ~ c.id, "Vencimento de " ~ c.name) %}
+<form method="post" action="/contas/proximos/cartao" class="form-grid">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <input type="hidden" name="account_id" value="{{ c.id }}">
+  <div class="form-row">
+    <label class="field">Dia do vencimento<input type="number" name="due_day" min="1" max="31" value="{{ c.manual_due or c.due_day or '' }}"></label>
+    <label class="field">Dia do fechamento<input type="number" name="close_day" min="1" max="31" value="{{ c.manual_close or '' }}" placeholder="7 dias antes"></label>
+  </div>
+  <p class="modal-note">O que você preencher vale mais que a data do banco. Deixe os dois em branco para voltar ao automático.</p>
+  <div class="modal-actions"><button class="btn btn-ghost" type="button" data-close>Cancelar</button><button class="btn btn-primary" type="submit">Salvar</button></div>
+</form>
+{% endcall %}
+{% endfor %}
+{% endif %}
+<script type="application/json" id="data-upcoming">{{ {"days": days, "salary": f.salary, "lowest": f.lowest_date}|tojson }}</script>
+{% endblock %}

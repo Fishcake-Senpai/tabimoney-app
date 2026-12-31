@@ -1057,3 +1057,32 @@ table.data td.wrap { white-space: normal; }
 .pat-section h3 { margin-bottom: 0.5rem; }
 .pat-section .num { white-space: nowrap; }
 .pat-form-actions { justify-content: flex-end; }
+
+/* ---------------------------------------------------------------- Gastos › Próximos dias */
+.answer { margin: 4px 0 24px; max-width: 860px; font-family: var(--font-display); font-size: 40px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.14; text-wrap: balance; }
+.answer > span:not(.money) { display: block; color: var(--muted); }
+.sum-line { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 24px; margin: 0 0 20px; }
+.sum-line dt { color: var(--text-2); font-size: 13px; }
+.sum-line dd { margin: 2px 0; font-family: var(--font-display); font-size: 25px; font-weight: 700; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.sum-line small { color: var(--muted); font-size: 12.5px; }
+.sum-bar { display: flex; justify-content: space-between; gap: 12px; margin: 12px 0 4px; padding: 13px 16px; border-radius: var(--r-md); background: var(--surface-2); font-weight: 600; font-variant-numeric: tabular-nums; }
+.day-head { margin: 0; padding: 14px 0 2px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.upcoming { align-items: start; }
+.upcoming .stack > .card { margin: 0; }
+.row-sub.wrap { white-space: normal; }
+.rise { display: flex; gap: 12px; }
+.rise + .rise { margin-top: 18px; }
+.rise p { margin: 2px 0 10px; color: var(--text-2); font-size: 13.5px; }
+.row-icon.tone-warn { background: var(--warn-soft); color: var(--warn); }
+.inbox-item > form, .inbox-item > .btn { align-self: center; flex: none; }
+.chart-svg .point-value { fill: var(--text); font-size: 14px; font-weight: 650; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
+.chart-svg .point-label { fill: var(--muted); font-size: 12px; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
+@media (max-width: 767px) {
+  .answer { font-size: 28px; margin-bottom: 18px; }
+  .sum-line { gap: 10px 12px; }
+  .sum-line dd { font-size: 16px; }
+  .sum-line dt, .sum-line small { font-size: 12px; }
+  .inbox-item:has(> form) { flex-wrap: wrap; }
+  .inbox-item:has(> form) .inbox-text { flex-basis: calc(100% - 44px); }
+  .inbox-item > form { margin-left: 44px; }
+}

@@ -214,7 +214,7 @@
       let d = "", area = "", started = false, firstI = -1, lastI = -1;
       tops[k].forEach((v, i) => {
         if (v == null) { started = false; return; }
-        d += (started ? "L" : "M") + x(i).toFixed(1) + "," + y(v).toFixed(1);
+        d += started && cfg.step ? "H" + x(i).toFixed(1) + "V" + y(v).toFixed(1) : (started ? "L" : "M") + x(i).toFixed(1) + "," + y(v).toFixed(1);
         if (firstI < 0) firstI = i;
         lastI = i;
         started = true;
@@ -238,6 +238,21 @@
       el("line", { x1: m.l, x2: W - m.r, y1: y(refLine.value), y2: y(refLine.value), class: "ref-line" }, draw);
       const label = el("text", { x: W - m.r - 4, y: y(refLine.value) - 6, "text-anchor": "end", class: "ref-label" }, draw);
       label.textContent = refLine.label;
+    }
+
+    // dia marcado (linha vertical) e ponto com rótulo
+    if (cfg.dayLine && cfg.dayLine.i > 0) {
+      const px = x(cfg.dayLine.i);
+      el("line", { x1: px, x2: px, y1: m.t, y2: m.t + ih, class: "ref-line" }, draw);
+      el("text", { x: px + 6, y: m.t + 8, class: "ref-label" }, draw).textContent = cfg.dayLine.label;
+    }
+    if (cfg.point && series.length) {
+      const i = cfg.point.i, px = x(i), py = y(tops[0][i]);
+      el("circle", { cx: px, cy: py, r: 5, fill: cfg.point.color, class: "end-dot" }, draw);
+      const side = px > m.l + iw * 0.6 ? "end" : px < m.l + iw * 0.2 ? "start" : "middle";
+      const up = py + 44 > m.t + ih;  // embaixo a linha não passa: é o menor valor
+      el("text", { x: px, y: up ? py - 28 : py + 24, "text-anchor": side, class: "point-value" }, draw).textContent = mask(cfg.point.value);
+      el("text", { x: px, y: up ? py - 13 : py + 39, "text-anchor": side, class: "point-label" }, draw).textContent = cfg.point.label;
     }
 
     // camada de hover: cruz + pontos + tooltip
@@ -416,6 +431,20 @@
           ]),
         });
       });
+    },
+
+    upcoming(node) {
+      const { days, salary, lowest } = readData("data-upcoming") || { days: [] };
+      if (!days.length) return;
+      const at = Math.max(0, days.findIndex((p) => p.d === lowest));
+      const salaryAt = days.findIndex((p) => p.d === salary);
+      withRange(node, () => lineChart(node, {
+        dates: days.map((p) => p.d), yFormat: moneyShort, tipFormat: money, aria: "Saldo previsto dia a dia", zeroBased: true, step: true,
+        height: +node.dataset.height || 230, series: [{ label: "Saldo previsto", color: css("--s1"), values: days.map((p) => p.v) }],
+        xFormat: (iso) => dayLabel(iso).slice(0, 5),
+        dayLine: salaryAt > 0 ? { i: salaryAt, label: "Salário" } : null,
+        point: { i: at, color: css(days[at].v < 0 ? "--down" : "--s1"), value: money(days[at].v), label: "menor saldo" },
+      }));
     },
 
     "cash-flow"(node) {

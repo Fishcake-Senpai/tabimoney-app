@@ -148,9 +148,13 @@ def test_todo_botao_de_formulario_aponta_para_um_que_existe(client):
 
 def test_revisar_lista_o_mesmo_que_o_inicio_e_leva_a_cada_item(client):
     client.post("/demo/entrar", data={"csrf_token": csrf(client)})
-    itens = r'class="inbox-item[^"]*" href="([^"]+)"'
-    revisar = re.findall(itens, client.get("/revisar").text)
-    assert revisar and revisar == re.findall(itens, client.get("/").text)
+    itens, titulos = r'class="inbox-item[^"]*" href="([^"]+)"', r'class="inbox-item[^>]*>.*?<b>(.*?)</b>'
+    pagina, inicio = client.get("/revisar").text, client.get("/").text
+    revisar = re.findall(itens, pagina)
+    assert re.findall(titulos, pagina) == re.findall(titulos, inicio)
+    # a assinatura que subiu tem botões próprios em Revisar, no lugar do link do cartão inteiro
+    assert revisar and revisar == [h for h in re.findall(itens, inicio) if h != "/contas/proximos#aumentos"]
+    assert 'action="/contas/proximos/ciente"' in pagina and "Ver cobranças" in pagina
     assert "/conciliacao" in revisar and "/recomendacoes" in revisar
 
 
