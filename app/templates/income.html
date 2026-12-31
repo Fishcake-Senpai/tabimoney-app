@@ -12,14 +12,14 @@
 <div class="hero-row">
   <div class="hero">
     <div class="hero-label">Rendeu sozinho em 12 meses
-      {% call hint("renda", "O que entra aqui") %}<p>Proventos creditados na conta (dividendos, JCP, rendimentos de FII) mais o rendimento do saldo parado em conta, pelo CDI.</p><p>Valores brutos: o IR regressivo é descontado no resgate.</p>{% endcall %}</div>
+      {% call hint("renda", "O que entra aqui") %}<p>Proventos recebidos dos investimentos (dividendos, JCP, rendimentos de FII — mesmo quando ficam no saldo da corretora antes do saque) mais o rendimento do saldo parado em conta, pelo CDI.</p><p>Valores brutos: o IR regressivo é descontado no resgate.</p>{% endcall %}</div>
     <div class="hero-value money">{{ kpis.passive_12m|brl_hero }}</div>
     <div class="hero-meta"><span>Média de <b class="strong money">{{ kpis.monthly_avg|brl_compact }}</b> por mês</span></div>
   </div>
 </div>
 
 <section class="stats">
-  {% call stat("Proventos", kpis.prov_12m|brl_compact, icon_name="coins") %}Creditados na conta em 12 meses{% endcall %}
+  {% call stat("Proventos", kpis.prov_12m|brl_compact, icon_name="coins") %}Recebidos em 12 meses{% endcall %}
   {% call stat("Saldo em conta rendendo", kpis.cdi_12m|brl_compact, icon_name="piggy-bank") %}{% if kpis.measured_share %}{{ kpis.measured_share|pct(0, False) }} medido pelo Open Finance{% else %}Estimado pelo CDI{% endif %}{% endcall %}
   {% call stat("Rendendo agora", kpis.per_day|brl ~ "/dia", icon_name="hourglass") %}≈ <span class="money">{{ kpis.per_month|brl_compact }}</span>/mês{% if kpis.cdi_annual %} · CDI {{ kpis.cdi_annual|pct(2, False) }} a.a.{% endif %}{% endcall %}
 </section>
@@ -46,7 +46,7 @@
 </section>
 
 <section class="card card-flush">
-  <div class="card-head"><h2 class="card-title">Proventos creditados</h2><span class="card-note">{{ credits|length|plural("lançamento", "lançamentos") }}</span></div>
+  <div class="card-head"><h2 class="card-title">Proventos recebidos</h2><span class="card-note">{{ credits|length|plural("lançamento", "lançamentos") }}</span></div>
   {% if credits %}
   <div class="rows">
     {% for c in credits[:8] %}

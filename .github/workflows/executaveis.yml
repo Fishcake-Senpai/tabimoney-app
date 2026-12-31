@@ -1,7 +1,9 @@
-# Testa e gera o Tabimoney para Windows e Mac em máquinas do GitHub. Se um teste falhar, nada é gerado.
+# Testa e gera o Tabimoney para Windows e Mac Intel em máquinas do GitHub. Se um teste falhar, nada é gerado.
 # - Todo merge na main que mexe no app: gera e testa; os zips ficam em Actions › (execução) › Artifacts.
 # - Se a versão de app/__init__.py ainda não tem tag vX.Y.Z, o merge também cria a tag e publica o Release com
-#   os três zips (é o link para mandar aos amigos). Lançar = subir a versão na dev e fazer o merge na main.
+#   os zips de Windows e Mac Intel (e SHA256SUMS.txt). Em seguida, o workflow "Mac Apple Silicon"
+#   (.github/workflows/mac-apple-silicon.yml) gera e anexa o zip nativo M1–M4 ao mesmo Release sem travar o lançamento
+#   quando os runners arm64 do GitHub estiverem sem capacidade.
 # - Dá para rodar à mão em Actions › Gerar executáveis › Run workflow (na main, também lança se a versão for nova).
 name: Gerar executáveis
 
@@ -63,9 +65,7 @@ jobs:
         include:
           - os: windows-latest
             nome: windows
-          - os: macos-latest        # Apple Silicon (M1/M2/M3/M4)
-            nome: mac-apple-silicon
-          - os: macos-15-intel      # Macs com processador Intel
+          - os: macos-15-intel      # Macs Intel (e Apple Silicon via Rosetta enquanto o nativo é anexado)
             nome: mac-intel
     runs-on: ${{ matrix.os }}
     defaults:
@@ -200,7 +200,7 @@ jobs:
             | Seu computador | Arquivo |
             |---|---|
             | Windows | `…-windows.zip` |
-            | Mac com chip Apple (M1, M2, M3, M4) | `…-mac-apple-silicon.zip` |
+            | Mac com chip Apple (M1, M2, M3, M4) | `…-mac-apple-silicon.zip` *(se ainda não aparecer, `…-mac-intel.zip` roda via Rosetta)* |
             | Mac com processador Intel | `…-mac-intel.zip` |
 
             No Mac, veja o chip em  › Sobre este Mac. Cada zip traz o app, o `LEIA-ME.txt` (como abrir pela primeira vez)

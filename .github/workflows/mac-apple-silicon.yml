@@ -1,0 +1,179 @@
+# Build nativo para Mac Apple Silicon (M1/M2/M3/M4), separado do workflow principal de lançamento.
+# Os runners macOS arm64 do GitHub sofrem filas longas/falta de capacidade periodicamente; mantendo este build
+# separado, o Release com Windows + Mac Intel sai na hora e o zip nativo Apple Silicon é anexado ao mesmo Release
+# assim que o runner arm64 fica disponível (automaticamente após "Gerar executáveis" ou por execução manual).
+name: Mac Apple Silicon
+
+on:
+  workflow_run:
+    workflows: ["Gerar executáveis"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag do Release para anexar o zip (ex.: v0.23.1). Vazio = versão atual da main."
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mac-apple-silicon-${{ inputs.tag || github.event.workflow_run.head_sha || github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  alvo:
+    name: Conferir alvo
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    outputs:
+      versao: ${{ steps.a.outputs.versao }}
+      tag: ${{ steps.a.outputs.tag }}
+      ref: ${{ steps.a.outputs.ref }}
+      anexar: ${{ steps.a.outputs.anexar }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.event.workflow_run.head_sha || 'main' }}
+          fetch-depth: 0
+      - id: a
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          VERSAO=$(python3 -c 'import re; print(re.search(r"__version__\s*=\s*\"([^\"]+)\"", open("app/__init__.py").read()).group(1))')
+          if [ -n "$INPUT_TAG" ]; then TAG="v${INPUT_TAG#v}"; else TAG="v$VERSAO"; fi
+          VERSAO_TAG="${TAG#v}"
+          echo "versao=$VERSAO_TAG" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "ref=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          if gh release view "$TAG" --json assets --jq '.assets[].name' > assets.txt 2>/dev/null; then
+            if [ "${{ github.event_name }}" != "workflow_dispatch" ] && grep -qx "Tabimoney-${VERSAO_TAG}-mac-apple-silicon.zip" assets.txt; then
+              echo "Release $TAG já contém o zip Apple Silicon; nada a fazer."
+              echo "anexar=ja_existe" >> "$GITHUB_OUTPUT"
+            else
+              echo "Release $TAG existe: o zip Apple Silicon será gerado e anexado."
+              echo "anexar=sim" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            echo "Release $TAG ainda não existe: gera apenas o artifact."
+            echo "anexar=nao" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    name: mac-apple-silicon
+    needs: alvo
+    if: needs.alvo.outputs.anexar != 'ja_existe'
+    runs-on: macos-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.alvo.outputs.ref }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Dependências
+        run: python -m pip install --only-binary=cryptography,pydantic-core,cffi -r requirements-dev.txt -r requirements-build.txt
+
+      - name: Testes
+        run: python -m pytest
+
+      - name: Gerar o executável
+        run: python -m PyInstaller --noconfirm --clean --distpath dist --workpath build packaging/tabimoney.spec
+
+      - name: Teste rápido (versão, linha de comando, servidor e encerramento)
+        run: |
+          BIN=dist/Tabimoney.app/Contents/MacOS/Tabimoney
+          test "$("$BIN" --versao | tr -d '\r')" = "${{ needs.alvo.outputs.versao }}"
+          "$BIN" cli gastos categorias > /dev/null
+          "$BIN" --servidor &
+          for i in $(seq 1 90); do curl -sf -o /dev/null http://127.0.0.1:8765/ && break; sleep 1; done
+          curl -sf -o /dev/null http://127.0.0.1:8765/
+          curl -sf http://127.0.0.1:8765/contas | grep -q "<h1>Gastos</h1>"
+          python - <<'EOF'
+          import json, time
+          import httpx
+          from app.launch import _port_open, lock_path
+          info = json.loads(lock_path().read_text(encoding="utf-8"))
+          httpx.post("http://127.0.0.1:8765/_sistema/encerrar", headers={"X-Tabimoney-Token": info["token"]}, timeout=10)
+          for _ in range(60):
+              if not _port_open():
+                  break
+              time.sleep(0.5)
+          assert not _port_open(), "o servidor não encerrou pelo token"
+          print("servidor subiu, respondeu e encerrou pelo token")
+          EOF
+
+      - name: Teste rápido do servidor MCP (o agente de IA abre o executável por stdio)
+        run: |
+          BIN=dist/Tabimoney.app/Contents/MacOS/Tabimoney
+          python - "$BIN" <<'EOF'
+          import asyncio, json, sys
+          from mcp import Client, StdioServerParameters
+
+          async def conversa():
+              params = StdioServerParameters(command=sys.argv[1], args=["mcp", "--demo"])
+              async with Client(params, mode="legacy", read_timeout_seconds=120) as c:
+                  status = json.loads((await c.call_tool("status", {})).content[0].text)
+                  assert status["demonstracao"] and len((await c.list_tools()).tools) >= 30
+                  assert "Ciclo completo" in (await c.call_tool("roteiro", {"nome": "ciclo"})).content[0].text
+                  assert (await c.read_resource("tabimoney://docs/contrato")).contents[0].text
+                  assert not (await c.call_tool("carteira_contexto", {})).is_error
+              print("servidor MCP respondeu por stdio: ferramentas, roteiro e contrato")
+
+          asyncio.run(conversa())
+          EOF
+
+      - name: Manual de conexões
+        run: python packaging/manual/gerar.py dist/Manual-de-conexoes.html
+
+      - name: Empacotar
+        id: pacote
+        run: |
+          NOME="Tabimoney-${{ needs.alvo.outputs.versao }}-mac-apple-silicon"
+          mkdir -p pacote
+          cp dist/Manual-de-conexoes.html pacote/
+          cp -R dist/Tabimoney.app pacote/
+          cp packaging/LEIA-ME-mac.txt pacote/LEIA-ME.txt
+          ditto -c -k --sequesterRsrc pacote "dist/$NOME.zip"
+          echo "nome=$NOME" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.pacote.outputs.nome }}
+          path: dist/${{ steps.pacote.outputs.nome }}.zip
+          if-no-files-found: error
+
+      - name: Anexar ao Release e atualizar SHA256SUMS.txt
+        if: needs.alvo.outputs.anexar == 'sim'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ needs.alvo.outputs.tag }}"
+          ZIP_NAME="${{ steps.pacote.outputs.nome }}.zip"
+          mkdir -p sums
+          gh release download "$TAG" --pattern "SHA256SUMS.txt" --dir sums 2>/dev/null || true
+          HASH=$(shasum -a 256 "dist/$ZIP_NAME" | awk '{print $1}')
+          python3 - "$ZIP_NAME" "$HASH" <<'EOF'
+          import pathlib, sys
+          zip_name, digest = sys.argv[1], sys.argv[2]
+          path = pathlib.Path("sums/SHA256SUMS.txt")
+          entries = {}
+          if path.exists():
+              for line in path.read_text(encoding="utf-8").splitlines():
+                  parts = line.strip().split()
+                  if len(parts) >= 2:
+                      entries[parts[-1]] = parts[0]
+          entries[zip_name] = digest
+          lines = [f"{entries[name]}  {name}" for name in sorted(entries)]
+          path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+          print(path.read_text(encoding="utf-8"))
+          EOF
+          gh release upload "$TAG" "dist/$ZIP_NAME" "sums/SHA256SUMS.txt" --clobber
