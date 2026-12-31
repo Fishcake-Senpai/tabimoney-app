@@ -205,7 +205,7 @@ def blocker(info: dict[str, Any]) -> str | None:
 
 
 def availability(info: dict[str, Any]) -> dict[str, Any]:
-    """Para o aviso do sino: {'auto': bool, 'motivo': str | None}. Guardado por 5 min: a página chama sempre."""
+    """Para o aviso de versão nova: {'auto': bool, 'motivo': str | None}. Guardado por 5 min: a página chama sempre."""
     key = str(info.get("version"))
     cached = _availability_cache.get(key)
     if cached and time.monotonic() - cached[0] < 300:

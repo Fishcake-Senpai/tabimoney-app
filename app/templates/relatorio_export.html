@@ -157,9 +157,9 @@ h3 { font-size: 13px; font-weight: 700; letter-spacing: 0.06em; text-transform: 
 .budget .top { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; margin-bottom: 10px; }
 .budget .top b { font-size: 14px; }
 .state { font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 99px; display: inline-flex; gap: 5px; align-items: center; }
-.state.ok { color: var(--up); background: var(--up-soft); } .state.risco { color: var(--warn); background: var(--warn-soft); }
+.state.ok, .state.perto { color: var(--up); background: var(--up-soft); } .state.risco { color: var(--warn); background: var(--warn-soft); }
 .state.estourou { color: var(--down); background: var(--down-soft); }
-.t-fill.ok { fill: var(--up); } .t-fill.risco { fill: var(--warn); } .t-fill.estourou { fill: var(--down); }
+.t-fill.ok { fill: var(--up); } .t-fill.risco { fill: var(--warn); } .t-fill.perto { fill: var(--up); } .t-fill.estourou { fill: var(--down); }
 .budget .foot { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--muted); margin-top: 8px; gap: 8px; flex-wrap: wrap; }
 
 /* gráficos */
@@ -382,8 +382,8 @@ footer .wrap { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; j
     <div class="sec-head"><h2>Orçamento</h2><p>{{ d.orcamento.ok }} de {{ d.orcamento.total }} meta{{ 's' if d.orcamento.total != 1 }} dentro do limite{% if p.tipo != 'mes' %} · limites somados dos meses do período{% endif %}</p></div>
     <div class="budgets">
       {% for b in d.orcamento.itens %}
-      {% set rot = {'ok': 'No limite', 'risco': 'Atenção', 'estourou': 'Estourou'}[b.estado] %}
-      {% set ico = {'ok': 'circle-check', 'risco': 'triangle-alert', 'estourou': 'circle-alert'}[b.estado] %}
+      {% set rot = {'ok': 'No limite', 'risco': 'Atenção', 'perto': 'Perto do limite', 'estourou': 'Estourou'}[b.estado] %}
+      {% set ico = {'ok': 'circle-check', 'risco': 'triangle-alert', 'perto': 'circle-check', 'estourou': 'circle-alert'}[b.estado] %}
       <div class="budget">
         <div class="top"><b>{{ b.nome }}</b><span class="state {{ b.estado }}">{{ ic(ico) }}{{ rot }}</span></div>
         <svg class="track" aria-hidden="true"><rect class="t-bg" width="100%" height="10" y="4" rx="5"/><rect class="t-fill {{ b.estado }}" width="{{ '%.2f'|format([b.barra * 100, 0.8]|max) }}%" height="10" y="4" rx="5"/></svg>
@@ -419,7 +419,7 @@ footer .wrap { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; j
         <h3>Lançamentos</h3>
         <div class="rows">
           {% for t in d.maiores %}
-          <div class="row"><span class="ico">{{ ic(t.icone) }}</span><div class="t"><b>{{ t.descricao }}</b><small>{{ t.data|date_br(short=True) }} · {{ t.categoria }}</small></div><div class="v money">{{ (-t.valor)|brl }}</div></div>
+          <div class="row"><span class="ico">{{ ic(t.icone) }}</span><div class="t"><b>{{ t.descricao }}</b><small>{{ t.data|date_br(short=True) }} · {{ t.categoria }}{% if t.reembolso %} · já sem o reembolso{% endif %}</small></div><div class="v money">{{ (-t.liquido)|brl }}</div></div>
           {% else %}<p class="empty">Nenhum gasto no período.</p>{% endfor %}
         </div>
       </div>
@@ -480,7 +480,7 @@ footer .wrap { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; j
         <h3>Receitas</h3>
         <div class="rows">
           {% for t in d.receitas_lista[:12] %}
-          <div class="row"><span class="ico">{{ ic(t.icone) }}</span><div class="t"><b>{{ t.descricao }}</b><small>{{ t.data|date_br(short=True) }} · {{ t.conta or t.categoria }}</small></div><div class="v money up">{{ t.valor|brl }}</div></div>
+          <div class="row"><span class="ico">{{ ic(t.icone) }}</span><div class="t"><b>{{ t.descricao }}</b><small>{{ t.data|date_br(short=True) }} · {{ t.conta or t.categoria }}</small></div><div class="v money up">{{ t.liquido|brl }}</div></div>
           {% else %}<p class="empty">Nenhuma receita no período.</p>{% endfor %}
         </div>
         {% if d.receitas_lista|length > 12 %}<p class="note">E mais {{ d.receitas_lista|length - 12 }} no extrato.</p>{% endif %}
@@ -517,7 +517,7 @@ footer .wrap { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; j
       <summary><span class="ico">{{ ic(g.icone) }}</span><span><b>{{ g.nome }}</b><small>{{ g.linhas|length }}</small></span><b class="money {{ 'up' if g.total > 0 }}">{{ g.total|brl }}</b><span class="chev">{{ ic('chevron-down') }}</span></summary>
       <table>
         {% for t in g.linhas %}
-        <tr><td class="d">{{ t.data|date_br(short=True) }}</td><td>{{ t.descricao }}</td><td class="c">{{ t.conta }}</td><td class="v money{{ ' pos' if t.valor > 0 }}">{{ t.valor|brl }}</td></tr>
+        <tr><td class="d">{{ t.data|date_br(short=True) }}</td><td>{{ t.descricao }}{% if t.reembolso %} <small>(com o reembolso, conta {{ t.liquido|brl }})</small>{% endif %}</td><td class="c">{{ t.conta }}</td><td class="v money{{ ' pos' if t.valor > 0 }}">{{ t.valor|brl }}</td></tr>
         {% endfor %}
       </table>
     </details>

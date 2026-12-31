@@ -164,10 +164,10 @@ def _totais(transacoes: list[dict[str, Any]]) -> dict[str, Any]:
     for t in transacoes:
         kind = _tipo(t)
         if kind == "in":
-            receitas += int(t["amount_cents"])
+            receitas += spending.net_cents(t)
         elif kind in ("out", "refund"):
-            gastos -= int(t["amount_cents"])
-            por_categoria[_cat(t)] -= int(t["amount_cents"])
+            gastos -= spending.net_cents(t)
+            por_categoria[_cat(t)] -= spending.net_cents(t)
     return {"receitas": receitas, "gastos": gastos, "categorias": dict(por_categoria)}
 
 
@@ -196,7 +196,7 @@ def _ritmo(gastos_tx: list[dict[str, Any]], p: Periodo, base: list[Periodo], hoj
     for t in gastos_tx:
         if t["transaction_date"][:7] == mes:
             por_dia[int(t["transaction_date"][8:10])].append(t)
-    diario = {d: -sum(int(t["amount_cents"]) for t in ts) for d, ts in por_dia.items()}
+    diario = {d: -sum(spending.net_cents(t) for t in ts) for d, ts in por_dia.items()}
     positivos = sorted(v for v in diario.values() if v > 0)
     picos = []
     if positivos:
@@ -204,7 +204,7 @@ def _ritmo(gastos_tx: list[dict[str, Any]], p: Periodo, base: list[Periodo], hoj
         total = sum(positivos)
         for dia_, valor in sorted(diario.items(), key=lambda item: -item[1])[:3]:
             if valor >= 2.5 * mediana and valor >= 0.12 * total:
-                maior = min(por_dia[dia_], key=lambda t: t["amount_cents"])
+                maior = min(por_dia[dia_], key=spending.net_cents)
                 picos.append({"dia": dia_, "valor": valor, "motivo": _rotulo(maior, mascarar)})
     return {"dias": dias, "ate": ate, "atual": atual, "media": media, "picos": sorted(picos, key=lambda x: x["dia"]),
             "mes": mes}
@@ -223,7 +223,7 @@ def _estabelecimentos(gastos_tx: list[dict[str, Any]], mascarar: bool) -> list[d
         nome = spending.merchant(t["description"])
         g = grupos.setdefault(spending.normalize(nome), {"nomes": Counter(), "valor": 0, "vezes": 0, "categoria": _cat(t)})
         g["nomes"][nome] += 1
-        g["valor"] -= int(t["amount_cents"])
+        g["valor"] -= spending.net_cents(t)
         g["vezes"] += 1
     saida = []
     for g in grupos.values():
@@ -233,16 +233,7 @@ def _estabelecimentos(gastos_tx: list[dict[str, Any]], mascarar: bool) -> list[d
     return sorted(saida, key=lambda x: -x["valor"])
 
 
-_PARCELA = re.compile(r"(?:parc(?:ela)?\.?\s*)?\(?(\d{1,2})\s*(?:/|de)\s*(\d{1,2})\)?\s*$", re.I)
-
-
-def parcela(descricao: str) -> tuple[int, int] | None:
-    """'Magazine Luiza 3/10' → (3, 10). Só vale de 1/2 até 48/48."""
-    m = _PARCELA.search((descricao or "").strip())
-    if not m:
-        return None
-    n, total = int(m.group(1)), int(m.group(2))
-    return (n, total) if 1 <= n <= total and 2 <= total <= 48 else None
+parcela = spending.parcela
 
 
 def _somar_meses(mes: str, n: int) -> str:
@@ -296,28 +287,10 @@ def _recorrentes(transacoes: list[dict[str, Any]], p: Periodo, mascarar: bool) -
     """Contas e assinaturas: o mesmo estabelecimento em pelo menos 3 dos 4 meses até o fim do período, no máximo
     duas vezes por mês e com valor estável (contas de casa variam mais, como a luz)."""
     janela = [_somar_meses(p.meses[-1], -k) for k in range(3, -1, -1)]
-    grupos: dict[str, dict[str, Any]] = {}
-    for t in transacoes:
-        mes = t["transaction_date"][:7]
-        if mes not in janela or t["amount_cents"] >= 0 or _tipo(t) != "out" or parcela(t["description"]):
-            continue
-        nome = spending.merchant(t["description"])
-        g = grupos.setdefault(spending.normalize(nome), {"nome": nome, "categoria": _cat(t), "meses": defaultdict(list)})
-        g["meses"][mes].append(-int(t["amount_cents"]))
-    itens = []
-    for g in grupos.values():
-        meses = g["meses"]
-        if len(meses) < 3 or any(len(v) > 2 for v in meses.values()):
-            continue
-        cobrancas = [v for vs in meses.values() for v in vs]
-        tolerancia = 1.6 if g["categoria"] in ("Casa", "Moradia") else 1.25
-        if min(cobrancas) <= 0 or max(cobrancas) / min(cobrancas) > tolerancia:
-            continue
-        mensal = int(statistics.median(sum(v) for v in meses.values()))
-        itens.append({
-            "nome": mascarar_descricao(g["nome"], g["categoria"]) if mascarar else g["nome"], "categoria": g["categoria"],
-            "mensal": mensal, "anual": mensal * 12, "assinatura": g["categoria"] == "Assinaturas",
-        })
+    itens = [{
+        "nome": mascarar_descricao(g["name"], g["category"]) if mascarar else g["name"], "categoria": g["category"],
+        "mensal": g["monthly"], "anual": g["monthly"] * 12, "assinatura": g["category"] == "Assinaturas",
+    } for g in spending.stable_charges([t for t in transacoes if _tipo(t) == "out"], janela).values()]
     itens.sort(key=lambda x: -x["mensal"])
     total = sum(i["mensal"] for i in itens)
     return {"itens": itens, "mensal": total, "anual": total * 12,
@@ -346,16 +319,16 @@ def _orcamento(casa: list[dict[str, Any]], p: Periodo, hoje: date) -> dict[str, 
             mensais = {m: budgets._spent(tabela, b["categories"], m) for m in meses}
             gasto = sum(mensais.values())
             limite = b["monthly_limit_cents"] * len(meses)
-            estado = "estourou" if gasto > limite else "risco" if gasto >= limite * b["alert_pct"] else "ok"
+            estado = "estourou" if gasto > limite else "perto" if gasto >= limite * b["alert_pct"] else "ok"
             itens.append({
                 "nome": b["name"], "gasto": gasto, "limite": limite, "pct": gasto / limite if limite else 0,
                 "estado": estado, "projecao": None, "total": b["is_total"],
                 "cumpridos": sum(1 for m in fechados if mensais[m] <= b["monthly_limit_cents"]), "fechados": len(fechados),
             })
-        itens.sort(key=lambda i: ({"estourou": 0, "risco": 1, "ok": 2}[i["estado"]], -i["pct"]))
+        itens.sort(key=lambda i: (budgets.STATE_ORDER[i["estado"]], -i["pct"]))
     for i in itens:
         i["barra"] = min(i["pct"], 1)
-    return {"itens": itens, "ok": sum(1 for i in itens if i["estado"] == "ok"), "total": len(itens)}
+    return {"itens": itens, "ok": sum(1 for i in itens if i["estado"] in ("ok", "perto")), "total": len(itens)}
 
 
 def _patrimonio(book: analytics.Book, p: Periodo) -> dict[str, Any] | None:
@@ -493,15 +466,16 @@ def montar(tipo: str = "mes", ref: str | None = None, member: int | None = None,
         return {
             "data": t["transaction_date"][:10], "descricao": mascarar_descricao(t["description"], cat) if mascarar else t["description"],
             "conta": mascarar_conta(t["account_name"]) if mascarar else t["account_name"], "valor": int(t["amount_cents"]),
+            "liquido": spending.net_cents(t), "reembolso": bool(t.get("refunds") or t.get("refund_of")),
             "categoria": cat, "icone": category_icon(cat, icones.get(cat)),
         }
 
-    receitas_tx = sorted((t for t in do_periodo if _tipo(t) == "in"), key=lambda t: -int(t["amount_cents"]))
+    receitas_tx = sorted((t for t in do_periodo if _tipo(t) == "in" and spending.net_cents(t)), key=lambda t: -spending.net_cents(t))
     investimentos_tx = [t for t in do_periodo if _cat(t) == INVESTIMENTOS and t["account_type"] == "BANK"]
     internos = [t for t in do_periodo if _tipo(t) is None and _cat(t) != INVESTIMENTOS]
     aportes = -sum(int(t["amount_cents"]) for t in investimentos_tx if t["amount_cents"] < 0)
     resgates = sum(int(t["amount_cents"]) for t in investimentos_tx if t["amount_cents"] > 0)
-    rendimentos = sum(int(t["amount_cents"]) for t in receitas_tx if _cat(t) in ("Rendimentos", "Proventos"))
+    rendimentos = sum(spending.net_cents(t) for t in receitas_tx if _cat(t) in ("Rendimentos", "Proventos"))
 
     sobra = totais["receitas"] - gastos
     d: dict[str, Any] = {
@@ -517,7 +491,7 @@ def montar(tipo: str = "mes", ref: str | None = None, member: int | None = None,
         "base": {"rotulo": rotulo, "n": n, "receitas": media("receitas"), "gastos": media("gastos"),
                  "sobra": media("receitas") - media("gastos")},
         "categorias": categorias,
-        "maiores": [linha(t) for t in sorted((t for t in gastos_tx if t["amount_cents"] < 0), key=lambda t: t["amount_cents"])[:10]],
+        "maiores": [linha(t) for t in sorted((t for t in gastos_tx if t["amount_cents"] < 0), key=spending.net_cents)[:10]],
         "estabelecimentos": _estabelecimentos(gastos_tx, mascarar)[:8],
         "recorrentes": _recorrentes(todos, p, mascarar),
         "parcelas": _parcelas(todos, p, mascarar),
@@ -546,7 +520,7 @@ def montar(tipo: str = "mes", ref: str | None = None, member: int | None = None,
             grupo = _cat(t) if kind in ("out", "refund") else "Receitas" if kind == "in" else "Movimentações internas"
             grupos[grupo].append(linha(t))
         ordem = [c["nome"] for c in categorias] + ["Receitas", "Movimentações internas"]
-        d["extrato"] = [{"nome": g, "linhas": grupos[g], "total": sum(x["valor"] for x in grupos[g]),
+        d["extrato"] = [{"nome": g, "linhas": grupos[g], "total": sum(x["liquido"] for x in grupos[g]),
                          "icone": category_icon(g, icones.get(g)) if g in totais["categorias"] else
                          ("banknote" if g == "Receitas" else "arrow-left-right")}
                         for g in ordem if grupos.get(g)]

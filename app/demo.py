@@ -412,6 +412,11 @@ class _Seeder:
             buy(2, 4, 13, "Airbnb", 92000, 92000, "Viagem")
             self.tx(con, 2, _month_day(today, 1, 20), "Estorno Amazon Marketplace", 8990, "Compras")
             card_by_month[(2, 1)] = card_by_month.get((2, 1), 0) + 8990
+            # jantares divididos: um já ligado ao Pix de volta (em plans), outro esperando a ligação
+            buy(2, 1, 18, "Outback Steakhouse", 20000, 20000, "Alimentação")
+            self.tx(con, 1, _month_day(today, 1, 19), "Pix recebido|Rafael Costa", 15000, "Pix e transferências")
+            buy(2, 1, 26, "Pizzaria Bráz", 16000, 16000, "Alimentação")
+            self.tx(con, 1, _month_day(today, 1, 27), "Pix recebido|Bianca Rocha", 8000, "Pix e transferências")
             self.tx(con, 1, _month_day(today, 1, 25), "Transferência para conta Inter", -50000, "Transferência própria")
             self.tx(con, 2, today, "iFood *Restaurante", -4790, "Alimentação", status="PENDING")
             self.tx(con, 5, today + timedelta(days=30), "Magazine Luiza 3/10", -18900, "Compras", status="PENDING")
@@ -701,7 +706,7 @@ class _Seeder:
 
     # ------------------------------------------------------------ metas, regras e o "agente"
     def plans(self, partner: int, quarters: list[date]) -> None:
-        from app.services import budgets, fundamentals, investor_profile, recommendations, spending, targets
+        from app.services import budgets, fundamentals, investor_profile, recommendations, refunds, spending, targets
 
         spending.create_category("Pets")
         spending.add_rule("PETZ", "Pets", note="Criada na demonstração")
@@ -710,6 +715,9 @@ class _Seeder:
             "SELECT id FROM cash_transaction WHERE description = 'Pix enviado|João Pereira' ORDER BY transaction_date DESC"
         )]
         spending.set_category(last_pix[:1], "Lazer")
+        dinner, paid_back = (db.rows("SELECT id FROM cash_transaction WHERE description = ?", (name,))[0][0]
+                             for name in ("Outback Steakhouse", "Pix recebido|Rafael Costa"))
+        refunds.link(paid_back, dinner, author="demo")
 
         for name, categories, limit in (
             ("Alimentação fora", ["Alimentação"], 60000), ("Mercado", ["Mercado"], 120000),
@@ -838,6 +846,18 @@ class _Seeder:
             ],
         }, default_author="agente")
 
+    def connections_health(self) -> None:
+        """Os bancos sincronizados hoje, um deles com a autorização perto de vencer, e o backup semanal em dia."""
+        from app.services import conexoes, copias
+
+        now = datetime.now().astimezone()
+        for item_id, days in ((ITEM_LUCAS, 240), (ITEM_MARINA, 9), (ITEM_XP, 180)):
+            conexoes.record(item_id, "success", "Sincronização concluída.", {
+                "status": "UPDATED", "executionStatus": "SUCCESS", "lastUpdatedAt": now.isoformat(),
+                "consentExpiresAt": (now + timedelta(days=days)).isoformat(),
+            })
+        db.set_setting(copias.KEY_LAST, (now - timedelta(days=2)).isoformat(timespec="seconds"))
+
     def history(self) -> None:
         now = datetime.now().isoformat(sep=" ", timespec="seconds")
         with db.transaction() as con:
@@ -859,42 +879,19 @@ class _Seeder:
         from app.services import transactions as tx_service
 
         start = (self.today - timedelta(days=90)).replace(day=1).isoformat()
-        rec_service.save_recurring(
-            account_id=1,
-            description="Aluguel",
-            amount_cents=-240000,
-            frequency="monthly",
-            day_of_month=5,
-            start_date=start,
-            category="Casa",
-            adjust_business_day=True,
-            match_pattern="Aluguel",
-            author="demo",
-        )
-        rec_service.save_recurring(
-            account_id=2,
-            description="Vivo Fibra",
-            amount_cents=-13990,
-            frequency="monthly",
-            day_of_month=12,
-            start_date=start,
-            category="Casa",
-            adjust_business_day=True,
-            match_pattern="Vivo Fibra",
-            author="demo",
-        )
-        rec_service.save_recurring(
-            account_id=2,
-            description="Academia Smart Fit",
-            amount_cents=-12990,
-            frequency="monthly",
-            day_of_month=25,
-            start_date=start,
-            category="Saúde",
-            adjust_business_day=False,
-            match_pattern="Smart Fit",
-            author="demo",
-        )
+        # mesmas contas, dias e valores dos lançamentos fictícios (extrato), para a baixa automática aparecer funcionando
+        for account_id, description, cents, day, category, pattern, varies in (
+            (4, "Aluguel", -280000, 3, "Casa", "Aluguel", False),
+            (4, "Energia", -22000, 8, "Casa", "Enel", True),
+            (4, "Vivo Fibra", -12990, 9, "Casa", "Vivo Fibra", False),
+            (1, "Academia Smart Fit", -12990, 12, "Saúde", "Smart Fit", False),
+        ):
+            rec_service.save_recurring(
+                account_id=account_id, description=description, amount_cents=cents, frequency="monthly", day_of_month=day,
+                start_date=start, category=category, adjust_business_day=True, match_pattern=pattern,
+                variable_amount=varies, author="demo",
+            )
+        rec_service.match_recurring(window_start=date.fromisoformat(start), window_end=self.today, today=self.today)
         tx_service.create_transaction(
             account_id="dinheiro",
             transaction_date=(self.today - timedelta(days=2)).isoformat(),
@@ -907,6 +904,7 @@ class _Seeder:
 
     def patrimonio_bens(self, partner: int) -> None:
         from app.services import patrimonio as pat_service
+        from app.services.formatting import brl_whole
 
         apto = pat_service.save_asset(
             name="Apartamento Vila Mariana",
@@ -963,8 +961,8 @@ class _Seeder:
             ],
             report_md=(
                 "## Resumo executivo\n"
-                f"- **Valor de mercado estimado:** R$ {sim_apto['valor_central']:,.0f} "
-                f"(faixa R$ {sim_apto['valor_piso']:,.0f} – R$ {sim_apto['valor_teto']:,.0f}).\n"
+                f"- **Valor de mercado estimado:** {brl_whole(round(sim_apto['valor_central'] * 100))} "
+                f"(faixa {brl_whole(round(sim_apto['valor_piso'] * 100))} – {brl_whole(round(sim_apto['valor_teto'] * 100))}).\n"
                 "- **Metodologia:** Método Comparativo Direto (ABNT NBR 14653-2) com fator de oferta 0,90 e expurgo de 1 outlier.\n"
                 "- **Aluguel estimado:** R$ 4.300/mês · **IPTU:** R$ 3.400/ano.\n"
             ),
@@ -1020,9 +1018,9 @@ class _Seeder:
             ],
             report_md=(
                 "## Resumo executivo\n"
-                f"- **Consenso FIPE:** R$ {sim_carro['valor_central']:,.0f} (código FIPE 002111-3).\n"
-                f"- **IPVA SP (4%):** R$ {sim_carro['estimativas']['imposto_anual']:,.0f}/ano · **Seguro:** R$ 5.600/ano.\n"
-                f"- **TCO mensal:** R$ {sim_carro['kpis']['tco_mensal']:,.0f}/mês (incluindo depreciação).\n"
+                f"- **Consenso FIPE:** {brl_whole(round(sim_carro['valor_central'] * 100))} (código FIPE 002111-3).\n"
+                f"- **IPVA SP (4%):** {brl_whole(round(sim_carro['estimativas']['imposto_anual'] * 100))}/ano · **Seguro:** R$ 5.600/ano.\n"
+                f"- **TCO mensal:** {brl_whole(round(sim_carro['kpis']['tco_mensal'] * 100))}/mês (incluindo depreciação).\n"
             ),
             estimated_annual_tax_cents=int(round(sim_carro["estimativas"]["imposto_anual"] * 100)),
             estimated_annual_insurance_cents=560000,
@@ -1048,5 +1046,6 @@ def seed(today: date | None = None) -> None:
     seeder.plans(partner, quarters)
     seeder.taxes(partner)
     seeder.history()
+    seeder.connections_health()
     seeder.recurring_bills()
     seeder.patrimonio_bens(partner)

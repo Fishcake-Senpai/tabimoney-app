@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_ui.html" import icon, chip, badge, drawer, empty %}
+{% from "_ui.html" import page_tools, revisar_tabs, icon, chip, badge, drawer, empty %}
 {% block title %}Sugestões{% endblock %}
 {% macro weight(v) %}{{ v|pct(1, False) if v is not none else "—" }}{% endmacro %}
 {% set action_label = {"criar": "Criar meta", "ajustar": "Ajustar meta", "manter": "Manter", "remover": "Remover meta", "economizar": "Economizar"} %}
@@ -7,9 +7,10 @@
 {% set trade_icon = {"comprar": "plus", "aumentar": "arrow-up-right", "incluir": "plus", "manter": "check", "reduzir": "arrow-down-right", "vender": "arrow-down-right"} %}
 {% block content %}
 <div class="page-head">
-  <div><h1>Sugestões</h1><div class="sub">O que a IA recomenda a partir dos seus dados e das suas metas. Sugestões, não ordens.</div></div>
-  <div class="actions"><a class="btn btn-ghost" href="/analises">{{ icon("file-text") }}Todas as análises</a></div>
+  <div><h1>Revisar</h1><div class="sub">O que a IA recomenda a partir dos seus dados e das suas metas. Sugestões, não ordens.</div></div>
+  {{ page_tools() }}
 </div>
+{{ revisar_tabs("sugestoes") }}
 
 {# ---------------------------------------------------------------- orçamento #}
 <section id="orcamento">

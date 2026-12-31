@@ -59,7 +59,8 @@ MENOR. A `1.0.0` marca a primeira versão pública estável para amigos baixarem
 
 O workflow **Testes** (`.github/workflows/testes.yml`) roda em todo push na `dev` e em todo PR:
 
-- `pytest` em Windows e Mac (unidade, telas pelo TestClient, CLI, plataforma);
+- `pytest` em Windows e Mac Intel (unidade, telas pelo TestClient, CLI, plataforma). O Mac Apple Silicon é testado no
+  **Gerar executáveis**, antes de publicar o Release;
 - testes de navegador (`tests/e2e`, Playwright com Chromium) no Linux; nas falhas, capturas e traces ficam em
   *Artifacts* (`resultados-e2e`; abra o trace em <https://trace.playwright.dev>);
 - **Testes ok**, que só passa se os dois anteriores passaram. É o check que a regra da `main` exige.

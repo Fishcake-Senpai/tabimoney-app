@@ -19,9 +19,10 @@ descricao: Revisa os gastos, explica o que mudou por categoria e corrige categor
 3. **Corrija:**
    - erro que se repete (mesmo estabelecimento ou pagador): `gastos_criar_regra` com `contem`, `categoria` e `nota`;
    - caso isolado: `gastos_recategorizar` com `ids` e `categoria`;
+   - alguém devolveu parte de uma compra (jantar dividido, compra para outra pessoa, reembolso da empresa ou do plano): `gastos_ligar_reembolso` com `reembolso_id` (a entrada) e `compra_id` (a saída). Só a diferença conta como gasto, e a entrada deixa de ser receita. Ligue quando valor, data e nome deixarem claro; na dúvida, pergunte. `gastos_desligar_reembolso` desfaz;
    - estorno, compra de terceiro ou lançamento duplicado: `gastos_ignorar` (`fora_do_resultado: true` mantém no saldo e tira de gastos/receitas; `ignorado: true` tira de tudo);
    - gasto em dinheiro vivo, reembolso ou ajuste à mão: `gastos_criar_lancamento` (e `gastos_editar_lancamento` para corrigir data, descrição, valor ou nota);
-   - contas recorrentes (aluguel, internet, assinaturas): `contas_fixas_listar` e `contas_fixas_salvar` (a baixa acontece automaticamente quando o lançamento chega no extrato);
+   - contas recorrentes (aluguel, internet, assinaturas): `contas_fixas_listar` e `contas_fixas_salvar` (use `valor_variavel` para luz, água e outras que mudam de valor; a baixa acontece automaticamente quando o lançamento chega no extrato);
    - para desfazer: `gastos_recategorizar` com `automatica: true`, ou `gastos_remover_regra`.
    Use as categorias de `gastos_categorias`; crie uma nova só quando nenhuma servir, com `gastos_criar_categoria`
    (idempotente). Para excluir, `gastos_excluir_categoria` com `destino` (ex.: `Outros`, ou `automatica` para

@@ -782,13 +782,24 @@
       // clique no fundo escuro fecha
       if (evt.target.tagName === "DIALOG" && (evt.target.classList.contains("modal") || evt.target.classList.contains("drawer"))) evt.target.close();
     });
+    // o menu Adicionar leva a um #dlg-... : se a tela já é a aberta, abre o formulário sem recarregar
+    document.addEventListener("click", (evt) => {
+      const link = evt.target.closest('a[href*="#dlg-"]');
+      if (!link || link.pathname !== location.pathname) return;
+      const dialog = document.getElementById(link.hash.slice(1));
+      if (!dialog || dialog.tagName !== "DIALOG") return;
+      evt.preventDefault();
+      const pop = link.closest("[popover]");
+      if (pop) pop.hidePopover();
+      if (!dialog.open) dialog.showModal();
+    });
     // abrir um painel pelo endereço (#dlg-...): links de outras telas levam direto ao detalhe
     const fromHash = location.hash && document.getElementById(location.hash.slice(1));
     if (fromHash && fromHash.tagName === "DIALOG" && !fromHash.open) fromHash.showModal();
   }
 
   /* O popover nativo abre centralizado; aqui ele vai para perto do botão que o abriu, sem sair da tela.
-     data-align="end" alinha pela direita do botão (menus da barra do topo). */
+     data-align="end" alinha pela direita do botão (menu Adicionar e "Mais"). */
   function hints() {
     document.querySelectorAll("[popover]").forEach((pop) => {
       pop.addEventListener("toggle", (evt) => {
@@ -970,6 +981,16 @@
         delForm.hidden = d.isManual !== "1";
         $("[data-tx-delete-id]").value = d.tx;
       }
+      const refund = $("[data-tx-refund-section]");
+      if (refund) {
+        refund.hidden = !d.refund;
+        const linked = Boolean(d.refundText);
+        $("[data-tx-refund-text]").textContent = d.refundText || (d.refund === "in"
+          ? "Alguém devolveu parte de uma compra? Ligue a entrada à compra, e ela deixa de contar como receita."
+          : "Recebeu parte deste valor de volta? Ligue a entrada, e só a sua parte conta como gasto.");
+        $("[data-tx-refund-label]").textContent = linked ? "Ver ou mudar" : d.refund === "in" ? "Ligar a uma compra" : "Ligar um reembolso";
+        $("[data-tx-refund-link]").href = "/contas/lancamentos/" + d.tx + "/reembolso?voltar=" + encodeURIComponent(refund.dataset.back);
+      }
       renderAttachments(d.tx, d.attachments);
       dialog.showModal();
       history.replaceState(null, "", "#tx-" + d.tx);
@@ -985,6 +1006,24 @@
       const row = document.querySelector(`button[data-tx="${wanted[1]}"]`);
       if (row) { row.scrollIntoView({ block: "center" }); open(row); }
     }
+  }
+
+  /* Lançamentos: a busca roda no servidor, sobre o histórico inteiro (a política de segurança da página não deixa o
+     script fazer pedidos). Texto e valor vão com Enter ou Buscar; escolher categoria, conta ou data já filtra. */
+  function txFilters() {
+    const form = document.getElementById("tx-filters");
+    if (!form) return;
+    form.addEventListener("submit", () => {
+      form.querySelectorAll("[name]").forEach((field) => { field.disabled = !field.value.trim(); }); // endereço limpo
+    });
+    // voltar no navegador pode trazer a tela como ela ficou ao enviar
+    window.addEventListener("pageshow", () => form.querySelectorAll("[name]").forEach((field) => { field.disabled = false; }));
+    form.querySelectorAll("select").forEach((field) => field.addEventListener("change", () => form.requestSubmit()));
+    // a data dispara change a cada parte digitada: só filtra ao sair do campo
+    form.querySelectorAll("input[type=date]").forEach((field) => {
+      const before = field.value;
+      field.addEventListener("blur", () => { if (field.value !== before && !field.validity.badInput) form.requestSubmit(); });
+    });
   }
 
   function txBatchSelection() {
@@ -1148,6 +1187,7 @@
     toasts();
     columnToggles();
     txDrawer();
+    txFilters();
     txBatchSelection();
     document.querySelectorAll("[data-chart]").forEach((node) => {
       const fn = charts[node.dataset.chart];

@@ -12,7 +12,7 @@ from typing import Any, Callable
 
 from app import db
 from app.services import (analytics, budgets, fundamentals, household, investor_profile, patrimonio, recommendations,
-                          recurring, relatorio, spending, targets, transactions as tx_service)
+                          recurring, refunds, relatorio, spending, targets, transactions as tx_service)
 from app.services.pension import parse_amount
 
 # erros que viram {"erro": ...} na CLI e mensagem de erro no MCP
@@ -35,6 +35,10 @@ def _tx(t: dict[str, Any], names: dict[int, str]) -> dict[str, Any]:
         "titular": names.get(t.get("member_id", household.PRIMARY_ID)),
         **({"moeda_original": t["original_currency"], "valor_original": t["original_amount_cents"] / 100}
            if t.get("original_currency") else {}),
+        **({"valor_apos_reembolso": t["net_cents"] / 100,
+            "reembolsos": [{"id": r["id"], "valor": r["used_cents"] / 100} for r in t["refunds"]]} if t.get("refunds") else {}),
+        **({"valor_apos_reembolso": t["net_cents"] / 100,
+            "reembolso_de": [{"id": p["id"], "valor": p["used_cents"] / 100} for p in t["refund_of"]]} if t.get("refund_of") else {}),
     }
 
 
@@ -383,7 +387,7 @@ def _budget_payload(transactions: list[dict[str, Any]]) -> dict[str, Any]:
         "mes": st["month"], "dia": st["day"], "dias_no_mes": st["days_in_month"], "dias_restantes": st["days_left"],
         "limite_total": _money(st["total_limit"]), "gasto_nas_metas": _money(st["total_spent"]),
         "gasto_total_do_mes": _money(st["all_spent"]), "cabe_por_dia": _money(st["per_day"]),
-        "metas_em_risco": st["at_risk"], "cobertura_das_metas": st["coverage"],
+        "metas_em_risco": st["at_risk"], "metas_perto_do_limite": st["near_limit"], "cobertura_das_metas": st["coverage"],
         "metas": [{
             "nome": i["name"], "categorias": i["categories"], "limite": _money(i["limit"]), "gasto_no_mes": _money(i["spent"]),
             "uso_pct": i["pct"], "projecao_mes": _money(i["projected"]), "projecao_pct": i["projected_pct"],
@@ -499,6 +503,13 @@ def ultimas_atualizacoes() -> dict[str, Any]:
         "FROM sync_run r GROUP BY source ORDER BY source"
     )
     return {r["source"]: {"quando": r["quando"], "situacao": r["status"]} for r in found}
+
+
+def avisos_conexao() -> list[dict[str, str]]:
+    """Bancos parados, com falha ou com a autorização vencendo: os mesmos avisos de Revisar."""
+    from app.services import conexoes
+
+    return [{"aviso": p["title"], "o_que_fazer": p["sub"]} for p in conexoes.problems()]
 
 
 # ---------------------------------------------------------------- imposto de renda
@@ -791,6 +802,22 @@ def gastos_ignorar(
     return {"atualizados": count, "ignorado": ignorado, "fora_do_resultado": fora_do_resultado}
 
 
+def gastos_ligar_reembolso(reembolso_id: int, compra_id: int, autor: str = "agente") -> dict[str, Any]:
+    """Liga a entrada à compra que ela devolve: a compra conta só pelo que ficou, e a entrada deixa de ser receita."""
+    result = refunds.link(reembolso_id, compra_id, author=autor)
+    return {"ligado": True, "novo": result["new"], **_refund_payload(result)}
+
+
+def gastos_desligar_reembolso(reembolso_id: int, compra_id: int) -> dict[str, Any]:
+    return {"ligado": False, **_refund_payload(refunds.unlink(reembolso_id, compra_id))}
+
+
+def _refund_payload(result: dict[str, Any]) -> dict[str, Any]:
+    names = _member_names()
+    return {"compra": _tx(result["purchase"], names), "reembolso": _tx(result["refund"], names),
+            "gasto_que_conta": -result["purchase"]["net_cents"] / 100, "sobra_do_reembolso": result["refund"]["net_cents"] / 100}
+
+
 def gastos_exportar_csv(
     arquivo: str | None = None,
     categoria: str | None = None,
@@ -844,7 +871,7 @@ def contas_fixas_listar(mes: str | None = None, member: int | None = None) -> di
             {
                 "id": r["id"], "descricao": r["description"], "conta": r["account_name"], "categoria": r["category"],
                 "valor": _money(r["amount_cents"]), "frequencia": r["frequency"], "dia": r["day_of_month"],
-                "dia_util": r["adjust_business_day"], "inicio": r["start_date"], "fim": r["end_date"],
+                "dia_util": r["adjust_business_day"], "valor_variavel": r["variable_amount"], "inicio": r["start_date"], "fim": r["end_date"],
             }
             for r in recurring.list_recurring(member=member)
         ],
@@ -866,6 +893,7 @@ def contas_fixas_salvar(
     conta_fixa_id: int | None = None,
     member: int | None = None,
     autor: str = "agente",
+    valor_variavel: bool | None = None,
 ) -> dict[str, Any]:
     cents = parse_amount(_amount_text(valor), "o valor")
     signed = -abs(cents) if tipo == "saida" else abs(cents)
@@ -881,6 +909,7 @@ def contas_fixas_salvar(
         adjust_business_day=dia_util,
         match_pattern=padrao,
         recurring_id=conta_fixa_id,
+        variable_amount=valor_variavel,
         member=member,
         author=autor,
     )

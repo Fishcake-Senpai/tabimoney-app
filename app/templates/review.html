@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% from "_ui.html" import page_tools, revisar_tabs, icon, empty %}
+{% block title %}Revisar{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Revisar</h1><div class="sub">{% if attention or update %}O que pede um olhar seu, em um lugar só.{% else %}Tudo em dia.{% endif %}</div></div>
+  {{ page_tools() }}
+</div>
+{{ revisar_tabs("tudo") }}
+{% include "_update_banner.html" %}
+<section class="card">
+  {% if attention %}
+  <div class="inbox">
+    {% for item in attention %}
+    <a class="inbox-item tone-{{ item.tone }}" href="{{ item.href }}"><span class="avatar">{{ icon(item.icon, "i-sm") }}</span><span class="inbox-text"><b>{{ item.title }}</b>{% if item.sub %}<small>{{ item.sub }}</small>{% endif %}</span>{{ icon("chevron-right", "i-sm go") }}</a>
+    {% endfor %}
+  </div>
+  {% else %}{{ empty("check", "Nada pede sua atenção agora.") }}{% endif %}
+</section>
+{% endblock %}

@@ -12,7 +12,7 @@ para o que o app precisa buscar. Esta página explica exatamente o que fica onde
 | Logs | `logs\` na pasta de dados |
 | Cache das demonstrações da CVM | `cvm\` na pasta de dados |
 | Demonstração | `demo.sqlite3`, separado da sua base |
-| Chave da base, Client ID, Client Secret e token da brapi | Gerenciador de Credenciais (Windows) ou Porta-chaves (macOS) |
+| Chave da base, senha do backup, Client ID, Client Secret e token da brapi | Gerenciador de Credenciais (Windows) ou Porta-chaves (macOS) |
 
 No Windows, a pasta padrão é `%LOCALAPPDATA%\FinancasPessoais`. No macOS, é
 `~/Library/Application Support/Tabimoney`.
@@ -28,8 +28,8 @@ versão também são criptografados.
 
 - A chave é composta por **32 bytes aleatórios**, guardados no Gerenciador de Credenciais do Windows ou no
   Porta-chaves do macOS, separados do arquivo do banco.
-- O app usa a chave em modo raw no dia a dia; o KDF de 256 mil iterações será usado no backup portátil com
-  passphrase.
+- O app usa a chave em modo raw no dia a dia. O backup com senha é outra base SQLCipher, com a chave derivada da
+  senha (PBKDF2-HMAC-SHA512, 256 mil iterações).
 - A primeira abertura depois de uma atualização migra uma base antiga em texto claro automaticamente. O app guarda
   uma cópia de segurança, confere um fingerprint lógico do esquema e de todas as linhas e só então troca o arquivo.
 - Backups antigos em texto claro são criptografados automaticamente na primeira abertura, com fingerprint e
@@ -39,8 +39,8 @@ versão também são criptografados.
 
 **Limites importantes:** SQLCipher protege o arquivo em repouso, não o app aberto. Malware rodando como o seu
 usuário, capturas de tela, relatórios HTML exportados e arquivos CSV ainda podem expor os dados. A chave fica no
-cofre do sistema; se ela for perdida, a base e os backups criptografados não poderão ser abertos. O backup portátil
-com passphrase, que permite recuperar os dados em outro computador, está previsto para a próxima fase.
+cofre do sistema; se ela for perdida, a base e os backups feitos sem senha não poderão ser abertos. O backup com
+senha continua abrindo, neste ou em outro computador.
 
 ## O que sai da máquina
 
@@ -63,7 +63,8 @@ O consentimento do Open Finance é dado por você no Meu Pluggy, não no Tabimon
 temporária para sincronizar e guarda o Client ID e o Client Secret no cofre do sistema. A senha do Nubank, do Itaú
 ou de qualquer outro banco nunca passa pelo Tabimoney.
 
-A sincronização do Open Finance acontece quando você clica em **Sincronizar**. O Meu Pluggy mantém e atualiza as
+A sincronização do Open Finance acontece uma vez por dia, logo depois de abrir o app, e quando você clica em
+**Sincronizar**. A diária pode ser desligada em **Configurações › Open Finance**. O Meu Pluggy mantém e atualiza as
 conexões no ciclo diário do próprio serviço. Os dados que voltam são gravados no SQLite local.
 
 ### A IA
@@ -84,20 +85,24 @@ Por isso:
 - Não cria conta, login ou perfil em servidor nenhum.
 - Não envia telemetria, analytics, crashes ou métricas de uso.
 - Não vende, compartilha ou usa seus dados para publicidade.
-- Não sincroniza com a nuvem.
+- Não sincroniza com a nuvem. Se você escolher uma pasta do OneDrive, iCloud ou Dropbox para o backup semanal, quem
+  envia o arquivo é o programa dessa nuvem, já criptografado com a sua senha.
 - Não acessa sites de bancos diretamente.
 - Não apaga lançamentos. As correções são reversíveis.
 
-Os pedidos automáticos são as atualizações agendadas de cotações, CDI e CVM enquanto o app está aberto, além da
-consulta de versão nova no GitHub. A consulta de versão pode ser desligada em **Configurações › Atualizações**.
+Os pedidos automáticos são a sincronização diária dos bancos e as atualizações agendadas de cotações, CDI e CVM
+enquanto o app está aberto, além da consulta de versão nova no GitHub. A consulta de versão pode ser desligada em **Configurações › Atualizações**.
 Sem internet, o aviso simplesmente não aparece.
 
 ## Backups
 
-Os backups ficam na mesma pasta de dados, em `backups\`. Eles contêm seus saldos, lançamentos e posições; trate-os
+Os backups ficam na mesma pasta de dados, em `backups\`, ou na pasta que você escolher para o semanal. Eles contêm seus saldos, lançamentos e posições; trate-os
 como documentos privados.
 
-- Baixe ou restaure um backup em **Importações**.
+- Baixe, restaure e configure os backups em **Configurações › Dados e backup**.
+- Com a **senha do backup**, a cópia abre em outro computador e leva os comprovantes. Ninguém recupera essa senha:
+  anote em um lugar fora deste computador. Ela também fica no cofre do sistema, para o backup semanal rodar sozinho.
+- As credenciais da Pluggy e o token da brapi nunca entram em um backup.
 - Antes de restaurar, o app valida a integridade e a versão do arquivo e salva uma cópia preventiva.
 - A restauração recusa uma base de versão mais nova do que o app instalado.
 - Guarde cópias em um lugar privado, de preferência criptografado.

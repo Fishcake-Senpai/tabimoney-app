@@ -38,7 +38,7 @@ custódia, o preço médio é marcado como **estimado**.
 
 ## Fundamentos
 
-Em **Investimentos › Ações e FIIs › Fundamentos › Atualizar fundamentos**, o app baixa da CVM — dados abertos, sem
+Em **Investimentos › Ativos › Ações e FIIs › Fundamentos › Atualizar fundamentos**, o app baixa da CVM — dados abertos, sem
 chave — as demonstrações trimestrais (ITR) e anuais (DFP) das empresas da carteira dos últimos 3 anos. Os arquivos
 ficam em cache na pasta de dados, em `cvm\`, e são conferidos semanalmente, inclusive de forma automática com o app
 aberto.
@@ -145,7 +145,7 @@ das análises de longo prazo; sem perfil ou com mais de 12 meses, o agente pergu
 - **Página de cada ativo:** mostra a análise mais recente do agente completa (Markdown com tabelas e checklist) e o
   histórico dos trimestres anteriores.
 - **Análises:** lista todos os relatórios, inclusive de renda fixa, previdência e da carteira.
-- **Sugestões:** traz as recomendações do orçamento e, por trimestre, as mudanças sugeridas na carteira atual
+- **Revisar › Sugestões da IA:** traz as recomendações do orçamento e, por trimestre, as mudanças sugeridas na carteira atual
   (ação, peso sugerido, convicção, preço justo e justificativa) e carteiras-modelo com o seu perfil, indicando
   quanto de cada uma você já tem. As versões anteriores ficam no histórico.
 

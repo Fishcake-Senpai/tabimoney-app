@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_ui.html" import icon, badge %}
+{% from "_ui.html" import page_tools, icon, badge %}
 {% block title %}{{ report.ticker or report.subject or "Análise" }} · {{ report.period or "" }}{% endblock %}
 {% set verdict = {'barata': 'ok', 'justa': 'neutral', 'cara': 'warn'} %}
 {% block content %}
@@ -9,6 +9,7 @@
     <h1>{{ report.title }}</h1>
     <div class="sub">{{ report.period or "sem período" }} · {{ {"trimestral": "Análise trimestral"}.get(report.kind, report.kind|capitalize) }} · {{ report.author }}{% if report.model %} ({{ report.model }}){% endif %} · {{ report.created_at|date_br }}</div>
   </div>
+  {{ page_tools() }}
 </div>
 
 <section class="grid">

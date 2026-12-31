@@ -10,11 +10,13 @@ import threading
 from contextlib import asynccontextmanager
 from datetime import date, timedelta
 from pathlib import Path
+from urllib.parse import urlencode
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from starlette.background import BackgroundTask
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.middleware.gzip import GZipMiddleware
 from starlette.middleware.sessions import SessionMiddleware
@@ -24,20 +26,20 @@ from app.mcp_server import instalar as mcp_instalar
 from app.security import delete_secret, get_secret, save_secret, vault_name
 from app import __version__
 from app.services import (
-    analytics, atualizador, budgets, fundamentals, household, investor_profile, patrimonio, pension, recommendations,
-    recurring, relatorio, spending, targets, transactions as tx_service, updates,
+    analytics, atualizador, budgets, conexoes, copias, fundamentals, household, investor_profile, patrimonio, pension,
+    recommendations, recurring, refunds, relatorio, spending, targets, transactions as tx_service, updates,
 )
 from app.services.categories import CATEGORY_ICON_CHOICES, INCOME_CATEGORIES, INTERNAL_CATEGORIES, category_icon
 from app.services.markdown import render as render_markdown
 from app.services.formatting import (
     ago, brl, brl_compact, brl_hero, brl_signed, brl_whole, date_br, day_label, foreign_money, indicator, long_date,
-    metric_value, month_label, month_long, multiple, pct, plural, quantity, tone, tx_title,
+    metric_value, month_label, month_long, multiple, number, pct, plural, quantity, tone, tx_title,
 )
 from app.services.importers import import_ofx, import_positions_csv, import_quotes_csv, normalize_ticker
 from app.services.ir import declaracao as ir_declaracao, estimador as ir_estimador, parametros as ir_parametros
 from app.services.ir import renda_variavel as ir_renda_variavel
 from app.services.smart_import import import_file
-from app.services.sync import SyncError, quote_scheduler, sync_daily_quotes, sync_pluggy
+from app.services.sync import SyncError, paused, quote_scheduler, sync_daily_quotes, sync_pluggy
 
 APP_DIR = Path(__file__).resolve().parent
 # TABIMONEY_PORTA só existe para os testes de navegador rodarem com o Tabimoney do dia a dia aberto.
@@ -202,6 +204,7 @@ templates.env.filters["tone"] = tone
 templates.env.filters["foreign_money"] = foreign_money
 templates.env.filters["quantity"] = quantity
 templates.env.filters["multiple"] = multiple
+templates.env.filters["number"] = number
 templates.env.filters["indicator"] = indicator
 templates.env.filters["md"] = render_markdown
 templates.env.globals["app_version"] = __version__
@@ -212,6 +215,7 @@ templates.env.filters["plural"] = plural
 templates.env.filters["day_label"] = day_label
 templates.env.filters["ago"] = ago
 templates.env.filters["tx_title"] = tx_title
+templates.env.filters["refund_summary"] = refunds.summary
 templates.env.filters["month_long"] = month_long
 templates.env.globals["long_date"] = long_date
 # ícone escolhido de cada categoria do usuário: lido uma vez por página em _render (o template renderiza na hora)
@@ -336,40 +340,46 @@ def _household_view(request: Request) -> dict[str, object] | None:
     }
 
 
-def _inbox() -> dict[str, object]:
-    """O sino da barra do topo: o que pede atenção, com o link de onde resolver."""
-    def _load() -> dict[str, object]:
-        items: list[dict[str, str]] = []
-        count = 0
+def _pending_items() -> list[dict[str, object]]:
+    """Pendências que não dependem do titular nem do mês: conciliação, avisos dos ativos, regras do IR e IA."""
+    def _load() -> list[dict[str, object]]:
+        items: list[dict[str, object]] = []
         divergent = _nav_counts()["pending"]
         if divergent:
-            count += divergent
-            items.append({"icon": "arrow-left-right", "tone": "down", "href": "/conciliacao",
+            items.append({"icon": "arrow-left-right", "tone": "down", "href": "/conciliacao", "count": divergent,
                           "title": plural(divergent, "divergência", "divergências") + " na conciliação",
                           "sub": "Posição ou saldo que não bate com as movimentações"})
         warnings = [a for a in fundamentals.alerts() if a["severity"] in ("critico", "atencao")]
         if warnings:
-            count += len(warnings)
             tickers = sorted({a["ticker"] for a in warnings if a["ticker"]})
-            items.append({"icon": "triangle-alert", "tone": "warn", "href": "/conciliacao#avisos",
+            items.append({"icon": "triangle-alert", "tone": "warn", "href": "/conciliacao#avisos", "count": len(warnings),
                           "title": plural(len(warnings), "aviso", "avisos") + " nos seus ativos",
                           "sub": ", ".join(tickers[:4]) + (" e outros" if len(tickers) > 4 else "")})
         rules = ir_parametros.alerta_calendario()
         if rules:
-            count += 1
             items.append({"icon": "landmark", "tone": "warn", "href": "/imposto-de-renda", "title": rules["titulo"],
                           "sub": "Atualize o Tabimoney: os números do IR podem ser do ano passado"})
         advice = budgets.latest_advice()
         open_advice = [i for i in advice["items"] if i["applicable"]] if advice else []
         if open_advice:
-            count += len(open_advice)
-            items.append({"icon": "sparkles", "tone": "up", "href": "/recomendacoes",
+            items.append({"icon": "sparkles", "tone": "up", "href": "/recomendacoes", "count": len(open_advice),
                           "title": plural(len(open_advice), "sugestão da IA", "sugestões da IA") + " para o orçamento",
                           "sub": advice["title"]})
-        return {"items": items, "count": count}
+        return items
 
-    res = db.cached(("inbox", ir_parametros.EXERCICIO_CONFIRMADO), _load)
-    return {"items": list(res["items"]), "count": res["count"]}
+    return [dict(i) for i in db.cached(("pending_items", ir_parametros.EXERCICIO_CONFIRMADO), _load)]
+
+
+def _inbox(member: int | None) -> dict[str, object]:
+    """O número do menu Revisar: a soma de tudo o que a tela lista (cada item sem "count" vale 1)."""
+    def _load() -> dict[str, object]:
+        book = analytics.get_book(member)
+        budget = budgets.status(analytics.cash_transactions())  # as metas de gastos são da casa
+        items = _attention(budget, book.portfolio_kpis(book.assets()), member)
+        return {"items": items, "count": sum(int(i.get("count", 1)) for i in items)}
+
+    found = db.cached(("inbox", member, date.today().isoformat(), ir_parametros.EXERCICIO_CONFIRMADO), _load)
+    return {"items": [dict(i) for i in found["items"]], "count": found["count"]}
 
 
 def _last_sync() -> str:
@@ -383,7 +393,7 @@ def _last_sync() -> str:
 
 
 def _page(request: Request, template: str, **context):
-    return _render(request, template, nav=_nav_counts(), view=_household_view(request), inbox=_inbox(),
+    return _render(request, template, nav=_nav_counts(), view=_household_view(request), inbox=_inbox(_member(request)),
                    last_sync=_last_sync(), **context)
 
 
@@ -482,7 +492,7 @@ def overview(request: Request):
     return _page(
         request, "overview.html", summary=summary, kpis=kpis, budget=budget,
         patrimonio_summary=patrimonio_summary,
-        display_name=db.get_setting("display_name"), attention=_attention(budget, kpis),
+        display_name=db.get_setting("display_name"), attention=_inbox(member)["items"],
         recent=[t for t in transactions if t["category"] not in INTERNAL_CATEGORIES][:6],
         chart_series=[{k: p[k] for k in ("d", "eq", "fi", "pv", "cash", "debt", "nw")} for p in series],
         history_coverage=series[0]["d"] if series and full_series and full_series[0]["d"] < series[0]["d"] else None,
@@ -490,17 +500,31 @@ def overview(request: Request):
     )
 
 
-def _attention(budget: dict, kpis: dict) -> list[dict[str, str]]:
-    """Bloco "Pede sua atenção" do Início: as pendências do sino e o que está fora do ritmo agora."""
-    items = list(_inbox()["items"])
+def _attention(budget: dict, kpis: dict, member: int | None = None) -> list[dict[str, object]]:
+    """Bloco "Pede sua atenção" do Início e a lista de Revisar: as pendências e o que está fora do ritmo agora."""
+    items = _pending_items()
+    if copy := copias.problem():
+        items.insert(0, {"icon": "database", "tone": "down", "href": "/configuracoes#dados", **copy})
+    items[:0] = [{"icon": "landmark", "href": "/configuracoes#open-finance", **p} for p in conexoes.problems()]
+    late = recurring.overdue(member)
+    if late:
+        names = list(dict.fromkeys(i["description"] for i in late))
+        items.insert(0, {"icon": "calendar-clock", "tone": "down", "href": f"/contas/fixas?mes={late[0]['due_date'][:7]}",
+                         "count": len(late), "title": plural(len(late), "conta fixa atrasada", "contas fixas atrasadas"),
+                         "sub": ", ".join(names[:3]) + (" e outras" if len(names) > 3 else "")})
     if budget["items"] and budget["at_risk"]:
-        items.append({"icon": "wallet", "tone": "warn", "href": "/contas/orcamento",
+        items.append({"icon": "wallet", "tone": "warn", "href": "/contas/orcamento", "count": budget["at_risk"],
                       "title": plural(budget["at_risk"], "meta de gasto", "metas de gasto") + " em risco",
                       "sub": "O ritmo do mês passa do limite"})
+    if budget["items"] and budget["near_limit"]:
+        near = [i["name"] for i in budget["items"] if i["state"] == "perto"]
+        items.append({"icon": "wallet", "tone": "", "href": "/contas/orcamento", "count": budget["near_limit"],
+                      "title": plural(budget["near_limit"], "meta de gasto", "metas de gasto") + " perto do limite",
+                      "sub": ", ".join(near[:3]) + (" e outras" if len(near) > 3 else "")})
     items.extend(_ir_attention())
     stale = (kpis["stale_quotes"] or 0) + (kpis["missing_quotes"] or 0)
     if stale:
-        items.append({"icon": "clock", "tone": "warn", "href": "/carteira",
+        items.append({"icon": "clock", "tone": "warn", "href": "/carteira", "count": stale,
                       "title": plural(stale, "ativo", "ativos") + " com cotação antiga",
                       "sub": "Sincronize para atualizar o mercado"})
     return items
@@ -580,14 +604,26 @@ def investments_page(request: Request):
     )
 
 
+def _by_class(assets: list[dict]) -> list[dict]:
+    """Ações, FIIs e ETFs por classe, em % do que está em renda variável."""
+    totals: dict[str, int] = {}
+    for a in assets:
+        if a["value"]:
+            totals[a["asset_class"]] = totals.get(a["asset_class"], 0) + a["value"]
+    whole = sum(totals.values())
+    return [{"label": k, "value": v, "pct": v / whole} for k, v in sorted(totals.items(), key=lambda i: -i[1])]
+
+
 @app.get("/carteira", response_class=HTMLResponse)
 def portfolio(request: Request, vista: str = ""):
     book = analytics.get_book(_member(request))
     assets = book.assets()
     kpis = book.portfolio_kpis(assets)
     series = book.series(full_history=True)
+    held = [a for a in assets if a["qty"] > analytics.QTY_EPSILON]
     return _page(
-        request, "portfolio.html", assets=assets, kpis=kpis, allocation=book.allocation(assets),
+        request, "portfolio.html", assets=held, closed_assets=[a for a in assets if a["qty"] <= analytics.QTY_EPSILON], kpis=kpis,
+        allocation=_by_class(held),
         view_mode="fundamentos" if vista == "fundamentos" else "posicoes",
         fund=fundamentals.portfolio_fundamentals(assets), fund_alerts=fundamentals.alerts(),
         indicator_meta=fundamentals.INDICATORS, fund_synced=db.get_setting("fundamentals_synced_at"),
@@ -708,6 +744,12 @@ def save_region(request: Request, csrf_token: str = Form(...), ticker: str = For
     except ValueError as exc:
         _flash(request, "error", str(exc))
     return _redirect(request, "/metas#exposicao")
+
+
+@app.get("/revisar", response_class=HTMLResponse)
+def review_page(request: Request):
+    """Tudo o que pede um olhar: a mesma lista do Início, com o caminho para resolver cada item."""
+    return _page(request, "review.html", attention=_inbox(_member(request))["items"])
 
 
 @app.get("/recomendacoes", response_class=HTMLResponse)
@@ -1249,16 +1291,49 @@ def _attachments_by_tx(tx_list: list[dict]) -> dict[int, list[dict]]:
     return out
 
 
+def _transaction_filters(params) -> tuple[dict[str, str], dict[str, object]]:
+    """Filtros da URL: como foram digitados (para o formulário e os links) e prontos para filter_transactions.
+    Data ou valor inválido é ignorado, para um endereço antigo ou editado à mão não derrubar a tela."""
+    typed = {k: str(params.get(k, "")).strip()[:120] for k in ("busca", "categoria", "conta", "de", "ate", "minimo", "maximo")}
+    for key in ("de", "ate"):
+        try:
+            typed[key] = date.fromisoformat(typed[key]).isoformat() if typed[key] else ""
+        except ValueError:
+            typed[key] = ""
+    limits: dict[str, int | None] = {}
+    for key in ("minimo", "maximo"):
+        try:
+            limits[key] = pension.parse_amount(typed[key], "o valor", required=False)
+        except ValueError:
+            typed[key], limits[key] = "", None
+    return typed, {
+        "search": typed["busca"], "category": typed["categoria"], "account": typed["conta"], "start": typed["de"],
+        "end": typed["ate"], "minimum": limits["minimo"], "maximum": limits["maximo"],
+    }
+
+
 @app.get("/contas/lancamentos", response_class=HTMLResponse)
 def transactions_page(request: Request, todos: str = "", ignorados: str = ""):
-    """Gastos › Lançamentos: lista por dia; seleção em lote, novo lançamento, CSV e painel lateral."""
+    """Gastos › Lançamentos: busca e filtros no histórico inteiro; lista por dia, seleção em lote e painel lateral."""
     member = _member(request)
     show_ignored = ignorados == "1"
-    transactions = analytics.cash_transactions(member=member, include_ignored=show_ignored)
-    shown = transactions[:3000 if todos else 150]
+    typed, wanted = _transaction_filters(request.query_params)
+    everything = analytics.cash_transactions(member=member, include_ignored=show_ignored)
+    found = tx_service.filter_transactions(everything, **wanted)
+    shown = found[:3000 if todos else 150]
+    active = {k: v for k, v in typed.items() if v}
+
+    def url(path: str = "/contas/lancamentos", **changes: str) -> str:
+        query = {**active, **({"ignorados": "1"} if show_ignored else {}), **changes}
+        query = {k: v for k, v in query.items() if v}
+        return path + ("?" + urlencode(query) if query else "")
+
     return _page(
-        request, "transactions.html", transactions=shown, total=len(transactions),
-        category_groups=spending.category_groups(), all_shown=bool(todos),
+        request, "transactions.html", transactions=shown, total=len(found), has_transactions=bool(everything),
+        filters=typed, active_filters=active, list_url=url, all_shown=bool(todos),
+        categories=sorted({t["category"] for t in everything if t["category"]}, key=spending.normalize),
+        accounts=sorted({t["account_name"] for t in everything}, key=spending.normalize),
+        category_groups=spending.category_groups(),
         show_ignored=show_ignored,
         cash_accounts=tx_service.cash_accounts(member=member),
         desc_suggestions=tx_service.description_suggestions(limit=40),
@@ -1364,6 +1439,51 @@ def delete_manual_transaction(
     return _redirect(request, _local_path(back, "/contas/lancamentos"))
 
 
+@app.get("/contas/lancamentos/{tx_id}/reembolso", response_class=HTMLResponse)
+def refund_page(request: Request, tx_id: str, busca: str = "", voltar: str = "/contas/lancamentos"):
+    """Liga um reembolso à compra (a partir de qualquer um dos dois lados) ou desfaz a ligação."""
+    back = _local_path(voltar, "/contas/lancamentos")
+    try:
+        if not tx_id.isdigit():
+            raise ValueError("Lançamento não encontrado.")
+        t = refunds.get(int(tx_id))
+    except ValueError as exc:
+        _flash(request, "error", str(exc))
+        return _redirect(request, back)
+    search = busca.strip()[:120]
+    can_add = refunds.can_link(t) and bool(t["net_cents"])
+    return _page(
+        request, "refund.html", t=t, back=back, search=search, is_refund=t["amount_cents"] > 0, can_add=can_add,
+        links=t.get("refund_of") or t.get("refunds") or [],
+        candidates=refunds.candidates(t, search) if can_add else [],
+    )
+
+
+@app.post("/contas/lancamentos/{tx_id}/reembolso")
+def save_refund(
+    request: Request,
+    tx_id: int,
+    csrf_token: str = Form(...),
+    other_id: int = Form(...),
+    action: str = Form("ligar"),
+    voltar: str = Form("/contas/lancamentos"),
+):
+    _check_csrf(request, csrf_token)
+    try:
+        refund_id, purchase_id = (tx_id, other_id) if refunds.get(tx_id)["amount_cents"] > 0 else (other_id, tx_id)
+        if action == "desligar":
+            refunds.unlink(refund_id, purchase_id)
+            _flash(request, "success", "Ligação desfeita. Os dois lançamentos voltaram a contar pelo valor cheio.")
+        else:
+            purchase = refunds.link(refund_id, purchase_id)["purchase"]
+            _flash(request, "success", f"Reembolso ligado. {tx_title(purchase['description'])} agora conta como "
+                                       f"{brl(-purchase['net_cents'])}.")
+    except ValueError as exc:
+        _flash(request, "error", str(exc))
+    query = urlencode({"voltar": _local_path(voltar, "/contas/lancamentos")})
+    return _redirect(request, f"/contas/lancamentos/{tx_id}/reembolso?{query}")
+
+
 @app.post("/contas/lancamentos/lote")
 async def batch_transactions(request: Request):
     form = await request.form()
@@ -1409,14 +1529,9 @@ async def batch_transactions(request: Request):
 
 
 @app.get("/csv/lancamentos.csv")
-def export_transactions_csv(request: Request, categoria: str = "", busca: str = "", ignorados: str = ""):
+def export_transactions_csv(request: Request, ignorados: str = ""):
     tx_list = analytics.cash_transactions(member=_member(request), include_ignored=ignorados == "1")
-    if categoria.strip():
-        wanted_cat = spending.normalize(categoria)
-        tx_list = [t for t in tx_list if spending.normalize(t.get("category") or "") == wanted_cat]
-    if busca.strip():
-        q = spending.normalize(busca)
-        tx_list = [t for t in tx_list if q in spending.normalize(f"{t['description']} {t.get('account_name', '')} {t.get('category', '')}")]
+    tx_list = tx_service.filter_transactions(tx_list, **_transaction_filters(request.query_params)[1])
     payload = tx_service.export_csv(tx_list)
     return Response(
         payload,
@@ -1472,7 +1587,7 @@ def delete_attachment(
 
 @app.get("/contas/fixas", response_class=HTMLResponse)
 def recurring_page(request: Request, mes: str = ""):
-    """Gastos › Contas fixas: recorrências com baixa automática no extrato."""
+    """Gastos › Planejamento › Contas fixas: recorrências com baixa automática no extrato."""
     member = _member(request)
     schedule = recurring.month_schedule(mes or None, member=member)
     return _page(
@@ -1503,6 +1618,7 @@ def save_recurring_route(
     adjust_business_day: str = Form(""),
     match_pattern: str = Form(""),
     note: str = Form(""),
+    variable_amount: str = Form(""),
 ):
     _check_csrf(request, csrf_token)
     try:
@@ -1518,6 +1634,7 @@ def save_recurring_route(
             end_date=end_date or None,
             category=category or None,
             adjust_business_day=adjust_business_day == "on",
+            variable_amount=variable_amount == "on",
             match_pattern=match_pattern or None,
             note=note or None,
             recurring_id=int(recurring_id) if recurring_id.strip().isdigit() else None,
@@ -1569,7 +1686,7 @@ def match_recurring_route(request: Request, csrf_token: str = Form(...)):
 
 @app.get("/contas/orcamento", response_class=HTMLResponse)
 def budget_page(request: Request):
-    """Gastos › Orçamento: metas de gasto do mês, sugestões da IA e edição em diálogo."""
+    """Gastos › Planejamento: metas de gasto do mês, sugestões da IA e edição em diálogo."""
     member = _member(request)
     house = _household_transactions(member, analytics.cash_transactions(member=member))
     return _page(
@@ -1812,10 +1929,12 @@ def settings_page(request: Request):
         id_key, secret_key = household.secret_names(connection["id"])
         connection["id_status"] = _secret_configured(id_key)
         connection["secret_status"] = _secret_configured(secret_key)
+    health = conexoes.overview()
     return _page(
         request, "settings.html",
         brapi_token_status=_secret_configured("brapi_token"),
-        connections=connections, members=household.members(),
+        connections=connections, members=household.members(), health=health,
+        pluggy_auto=conexoes.auto_enabled(), copies=copias.summary(),
         pluggy_accounts=db.rows(
             "SELECT a.institution, a.account_name, a.account_type, a.external_key, m.name AS member_name "
             "FROM financial_account a JOIN household_member m ON m.id = COALESCE(a.member_id, 1) "
@@ -1928,7 +2047,7 @@ def check_update(request: Request, csrf_token: str = Form(...)):
     if summary["error"]:
         _flash(request, "warning", f"Não deu para verificar agora: {summary['error']}.")
     elif summary["outdated"]:
-        _flash(request, "success", f"Tem versão nova: Tabimoney {info['version']}. O aviso aparece no topo da página.")
+        _flash(request, "success", f"Tem versão nova: Tabimoney {info['version']}. O aviso aparece no Início e em Revisar.")
     else:
         _flash(request, "success", f"Você está na versão mais recente ({summary['current']}).")
     return _redirect(request, "/configuracoes#atualizacoes")
@@ -1981,7 +2100,8 @@ def dismiss_update(request: Request, csrf_token: str = Form(...), version: str =
 
 
 # Cada seção de Configurações salva só o que é dela (secao); sem secao, salva tudo, como o formulário antigo.
-SETTINGS_SECTIONS = {"geral": "geral", "brapi": "mercado", "cotacoes": "mercado", "atualizacoes": "atualizacoes",
+SETTINGS_SECTIONS = {"geral": "geral", "brapi": "mercado", "cotacoes": "mercado", "bancos": "open-finance", "semanal": "dados",
+                     "atualizacoes": "atualizacoes",
                      "tema": "aparencia", "discreto": "aparencia"}
 
 
@@ -1992,6 +2112,8 @@ def save_settings(
     secao: str = Form(""),
     brapi_token: str = Form(""),
     daily_quotes: str = Form(""),
+    pluggy_auto: str = Form(""),
+    backup_auto: str = Form(""),
     update_check: str = Form(""),
     display_name: str = Form(""),
     remove_brapi: str = Form(""),
@@ -2011,6 +2133,10 @@ def save_settings(
         return _redirect(request, back)
     if every or secao == "cotacoes":
         db.set_setting("daily_quotes_enabled", "1" if daily_quotes == "on" else "0")
+    if secao == "bancos":
+        db.set_setting(conexoes.AUTO_KEY, "1" if pluggy_auto == "on" else "0")
+    if secao == "semanal":
+        db.set_setting(copias.KEY_ENABLED, "1" if backup_auto == "on" else "0")
     if every or secao == "atualizacoes":
         updates.set_enabled(update_check == "on")
     if every or secao == "geral":
@@ -2066,6 +2192,7 @@ def save_pluggy_connection(
             delete_secret(secret_key)
     except Exception:
         return _vault_error(request)
+    conexoes.retry_now(i["item_id"] for i in household.items() if i["connection_id"] == current)
     if result and result["ignored"]:
         _flash(request, "warning", "Ignorado por não ser um Item ID válido: " + ", ".join(result["ignored"][:5]) + ".")
     parts = ["Conexão salva."]
@@ -2210,7 +2337,7 @@ def upload_quotes(request: Request, csrf_token: str = Form(...), file: UploadFil
 
 @app.post("/sincronizar")
 def sync_everything(request: Request, csrf_token: str = Form(...), back: str = Form("/")):
-    """O botão da barra do topo: Open Finance (se houver banco conectado) e depois o mercado."""
+    """O Sincronizar do menu Casa: Open Finance (se houver banco conectado) e depois o mercado."""
     _check_csrf(request, csrf_token)
     back = _local_path(back, "/")
     if blocked := _demo_blocked(request, "sincronizar", back):
@@ -2352,8 +2479,73 @@ def download_backup(request: Request, csrf_token: str = Form(...)):
     _check_csrf(request, csrf_token)
     if blocked := _demo_blocked(request, "o backup", "/configuracoes#dados"):
         return blocked
-    path = db.create_backup()
-    return FileResponse(path, filename=path.name, media_type="application/vnd.sqlite3")
+    password = copias.saved_password()
+    if not password:
+        path = db.create_backup()
+        return FileResponse(path, filename=path.name, media_type="application/vnd.sqlite3")
+    name = copias.file_name()
+    try:
+        copias.default_folder().mkdir(parents=True, exist_ok=True)
+        path = copias.write_portable(copias.default_folder() / f"{secrets.token_hex(4)}-{name}", password)
+    except Exception:  # noqa: BLE001 - disco cheio, pasta sem permissão
+        logging.getLogger("tabimoney").exception("Falha ao gerar o backup com senha")
+        _flash(request, "error", "Não deu para gerar o backup. Confira o espaço em disco e tente de novo.")
+        return _redirect(request, "/configuracoes#dados")
+    # o arquivo é da pessoa: depois do download, a cópia de trabalho sai da pasta do app
+    return FileResponse(path, filename=name, media_type="application/octet-stream",
+                        background=BackgroundTask(path.unlink, missing_ok=True))
+
+
+@app.post("/backup/senha")
+def save_backup_password(request: Request, csrf_token: str = Form(...), password: str = Form(""),
+                         repeat: str = Form("")):
+    _check_csrf(request, csrf_token)
+    back = "/configuracoes#dados"
+    if blocked := _demo_blocked(request, "a senha do backup", back):
+        return blocked
+    if password != repeat:
+        _flash(request, "error", "As duas senhas não são iguais. Digite de novo.")
+        return _redirect(request, back)
+    changed = bool(copias.saved_password())
+    try:
+        copias.set_password(password)
+    except ValueError as exc:
+        _flash(request, "error", str(exc))
+        return _redirect(request, back)
+    except Exception:  # noqa: BLE001 - cofre indisponível
+        _flash(request, "error", f"Não foi possível acessar o {vault_name()}. A senha não foi salva.")
+        return _redirect(request, back)
+    _flash(request, "success", "Senha do backup salva. Anote em um lugar seguro: sem ela, o backup não abre em outro "
+           "computador." + (" Os backups antigos continuam com a senha anterior." if changed else ""))
+    return _redirect(request, back)
+
+
+@app.post("/backup/pasta")
+def save_backup_folder(request: Request, csrf_token: str = Form(...), folder: str = Form("")):
+    _check_csrf(request, csrf_token)
+    if blocked := _demo_blocked(request, "a pasta do backup", "/configuracoes#dados"):
+        return blocked
+    try:
+        chosen = copias.set_folder(folder)
+        _flash(request, "success", f"O backup semanal vai para {chosen or copias.default_folder()}.")
+    except ValueError as exc:
+        _flash(request, "error", str(exc))
+    return _redirect(request, "/configuracoes#dados")
+
+
+@app.post("/backup/agora")
+def run_weekly_backup(request: Request, csrf_token: str = Form(...)):
+    _check_csrf(request, csrf_token)
+    if blocked := _demo_blocked(request, "o backup", "/configuracoes#dados"):
+        return blocked
+    try:
+        _flash(request, "success", f"Backup salvo em {copias.run_weekly()}.")
+    except ValueError as exc:
+        _flash(request, "error", str(exc))
+    return _redirect(request, "/configuracoes#dados")
+
+
+MAX_RESTORE_BYTES = 2 * 1024 ** 3  # o backup com senha leva os comprovantes junto
 
 
 @app.post("/restaurar")
@@ -2361,6 +2553,7 @@ def restore_backup(
     request: Request,
     csrf_token: str = Form(...),
     confirmed: str = Form(""),
+    password: str = Form(""),
     file: UploadFile = File(...),
 ):
     _check_csrf(request, csrf_token)
@@ -2370,11 +2563,15 @@ def restore_backup(
         _flash(request, "error", "Marque a confirmação para substituir os dados atuais por um backup.")
         return _redirect(request, "/configuracoes#dados")
     try:
-        previous = db.restore_database(_read_upload(file, 250 * 1024 * 1024))
+        if (file.size or 0) > MAX_RESTORE_BYTES:
+            raise ValueError("O arquivo passa do limite de 2 GB.")
+        with paused():
+            previous = db.restore_database(file.file, password)
         _flash(request, "success", f"Backup restaurado. Cópia preventiva salva em {previous}.")
-    except ValueError as exc:
+    except (ValueError, SyncError) as exc:
         _flash(request, "error", str(exc))
     except Exception:
+        logging.getLogger("tabimoney").exception("Falha ao restaurar um backup")
         _flash(request, "error", "Não foi possível restaurar o arquivo; os dados atuais foram preservados.")
     return _redirect(request)
 
@@ -2547,7 +2744,7 @@ def patrimonio_conta_fixa_route(
     _check_csrf(request, csrf_token)
     try:
         rec = patrimonio.criar_conta_fixa_do_bem(asset_id, kind=kind, frequency=frequency, author="usuario")
-        _flash(request, "success", f"Conta fixa '{rec['description']}' criada em Gastos › Contas fixas.")
+        _flash(request, "success", f"Conta fixa '{rec['description']}' criada em Gastos › Planejamento › Contas fixas.")
     except ValueError as exc:
         _flash(request, "error", str(exc))
     return _redirect(request, f"/patrimonio?bem={asset_id}")

@@ -12,9 +12,9 @@ A página inicial reúne o retrato do mês:
 - total investido e a variação do dia;
 - saldo em conta e fatura do cartão;
 - últimos lançamentos;
-- o que pede atenção no sino de **Pendências**.
+- o que pede atenção em **Revisar**.
 
-Use o seletor **Casa / pessoa** no topo para ver só as contas de um titular. O ícone de olho esconde os valores.
+Use o seletor **Casa / pessoa** no menu Casa para ver só as contas de um titular. O ícone de olho esconde os valores.
 
 ## Gastos › Resumo
 
@@ -33,7 +33,8 @@ Em **Entrou e saiu** dá para comparar receitas e despesas em 6M, 12M, 24M, 36M 
 
 Em **Gastos › Lançamentos**, você pode:
 
-- clicar em **Novo lançamento** para registrar dinheiro vivo, reembolsos ou ajustes à mão (com sugestão de descrição pelo histórico);
+- buscar por nome, categoria, conta, nota ou valor no histórico inteiro, e filtrar por categoria, conta, período e valor;
+- usar **Adicionar › Novo lançamento** para registrar dinheiro vivo, reembolsos ou ajustes à mão (com sugestão de descrição pelo histórico);
 - clicar em um lançamento para editar descrição, data, valor, categoria, nota, anexar **comprovantes** (PDF ou imagem, salvos localmente) ou marcar como **Fora do resultado** (conta no saldo, sai de gastos/receitas) ou **Ignorado** (some de saldos e relatórios; use **Mostrar ignorados** para rever);
 - selecionar vários lançamentos para **recategorizar em lote**, ignorar, tirar do resultado ou exportar os selecionados em CSV;
 - clicar em **Exportar CSV** para baixar o extrato filtrado em formato compatível com planilhas.
@@ -50,38 +51,56 @@ Marcar **Usar sempre** cria a regra ali mesmo. As regras e as categorias própri
 Categorias internas — *Investimentos*, *Pagamento de fatura*, *Transferência própria* e *Transferência entre
 titulares* — não contam como receita nem como despesa.
 
+## Reembolso ligado à compra
+
+Pagou R$ 200 no jantar e recebeu R$ 150 dos amigos? Em **Lançamentos**, clique na compra ou no Pix que voltou e use
+**Ligar um reembolso** (ou **Ligar a uma compra**). O gasto passa a contar como R$ 50, e o Pix deixa de ser receita.
+
+- O desconto entra no mês e na categoria da compra, mesmo que o dinheiro volte em outro mês. Gastos, orçamento,
+  relatório e as deduções do Imposto de Renda usam o valor já descontado.
+- Uma compra aceita vários reembolsos. Se o reembolso for maior que a compra, o que sobra pode ser ligado a outra;
+  sem outra ligação, a sobra conta como antes.
+- O extrato e o saldo das contas não mudam. **Desligar** desfaz a ligação.
+
 ## Contas fixas
 
-Em **Gastos › Contas fixas**, cadastre despesas ou receitas recorrentes (semanal, quinzenal, mensal, trimestral ou anual), com ajuste opcional para o próximo dia útil no fim de semana.
+Em **Gastos › Planejamento › Contas fixas**, cadastre despesas ou receitas recorrentes (semanal, quinzenal, mensal, trimestral ou anual), com ajuste opcional para o próximo dia útil no fim de semana.
 
-Quando a cobrança chega por Open Finance ou importação, o app faz a **baixa automática**, trocando o previsto pelo lançamento real sem contar em dobro. O que ainda não caiu aparece como **A vencer** ou **Atrasada**, com opção de dar baixa manual.
+Quando a cobrança chega por Open Finance ou importação, o app faz a **baixa automática**, trocando o previsto pelo lançamento real sem contar em dobro. O que ainda não caiu aparece como **A vencer** ou **Atrasada**, com opção de dar baixa manual. As atrasadas também aparecem em **Revisar**.
+
+Para contas que mudam de valor, como luz e água, marque **O valor varia todo mês**: a baixa olha só o texto do extrato. O lápis ao lado de cada conta abre a edição.
 
 ## O que entra como receita
 
 Receitas são entradas em conta com categoria **Salário**, **Proventos**, **Pix e transferências** ou **Outros**.
-Qualquer outra entrada, como estorno no cartão, abate a despesa da categoria.
+Qualquer outra entrada, como estorno no cartão, abate a despesa da categoria. Uma entrada
+[ligada a uma compra](#reembolso-ligado-à-compra) abate aquela compra e não conta como receita.
 
 Compra e venda de ações, aplicações, resgates e previdência são *Investimentos* mesmo quando a origem as rotula como
 compra. O dinheiro que apenas mudou de conta não vira receita nem despesa.
 
 ## Orçamento do mês
 
-Em **Gastos › Orçamento**, cada meta mostra em um card:
+Em **Gastos › Planejamento**, cada meta mostra em um card:
 
 - o que você gastou e o que ainda cabe por dia;
-- a projeção do mês e a situação da meta: **no ritmo**, **em risco** ou **estourou**;
+- a projeção do mês e a situação da meta: **no ritmo**, **perto do limite**
+  (chegou ao percentual de aviso, mas a projeção cabe), **em risco** (a projeção passa do limite) ou **estourou**;
 - o histórico dos últimos 6 meses;
 - o que está sem meta.
+
+Na projeção, gastos fixos (aluguel, assinaturas, parcelas e contas fixas) contam uma vez. Só o gasto variável segue o
+ritmo do mês.
 
 Sem metas ainda, o app sugere limites pela média dos seus últimos 3 meses e cria todas com um clique. As metas de
 gastos são da casa, mesmo com mais de um titular.
 
-As recomendações do orçamento aparecem em **Sugestões**: ajustar, criar ou remover meta, ou onde economizar. Você
+As recomendações do orçamento aparecem em **Revisar › Sugestões da IA**: ajustar, criar ou remover meta, ou onde economizar. Você
 aplica com um botão; nada muda sozinho.
 
 ## Pendências e conciliação
 
-O sino no topo abre **Pendências**:
+**Revisar › Pendências** mostra:
 
 - divergências entre saldo e movimentações;
 - transferências próprias sem o outro lado (conta não conectada);

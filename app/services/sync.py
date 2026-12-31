@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 import hashlib
+import logging
 import re
 import threading
 import unicodedata
+from contextlib import contextmanager
 from datetime import date, datetime, timedelta
-from typing import Any
+from typing import Any, Iterable, Iterator
 from zoneinfo import ZoneInfo
 
 from app.db import get_setting, rows, set_setting, transaction
@@ -15,14 +17,32 @@ from app.providers import yahoo
 from app.providers.pluggy import PluggyClient, PluggyData, PluggyError
 from app.security import get_secret, vault_name
 from app.services.accounts import link_accounts
-from app.services import household
+from app.services import conexoes, copias, household
 from app.services.categories import HOUSEHOLD_TRANSFER, OWN_TRANSFER, PLUGGY_CATEGORIES, categorize
 from app.services.fundamentals import auto_sync_weekly
 from app.services.importers import api_amount_to_cents, api_quantity_to_micros, safe_ticker
 
 
+log = logging.getLogger("tabimoney.sync")
+
+
 class SyncError(RuntimeError):
     pass
+
+
+# Uma sincronização do Open Finance por vez (botão, IA ou rotina diária), e nenhuma durante uma restauração.
+_pluggy_lock = threading.Lock()
+
+
+@contextmanager
+def paused(timeout: float = 60) -> Iterator[None]:
+    """Segura a sincronização dos bancos enquanto a base é trocada."""
+    if not _pluggy_lock.acquire(timeout=timeout):
+        raise SyncError("Os bancos estão sincronizando agora. Espere terminar e tente de novo.")
+    try:
+        yield
+    finally:
+        _pluggy_lock.release()
 
 
 def _day(value: object, fallback: date | None = None) -> str:
@@ -544,6 +564,18 @@ def pluggy_item_ids() -> list[str]:
     return household.item_ids()
 
 
+def _refuse_empty(item_id: str, bundle: PluggyData) -> None:
+    """Com a autorização vencida, a Pluggy responde com listas vazias em vez de erro. Gravar isso zeraria a renda
+    fixa e trocaria o nome das contas, então o item conta como falha e os dados anteriores ficam."""
+    if bundle.accounts or bundle.investments:
+        return
+    problem = conexoes.access_problem(bundle.item)
+    known = rows("SELECT 1 FROM financial_account WHERE provider = 'pluggy' AND external_key LIKE ? LIMIT 1",
+                 (f"item:{item_id}:%",))
+    if problem or known:
+        raise PluggyError(problem or "A Pluggy não devolveu nenhuma conta deste banco; os dados anteriores ficaram.")
+
+
 def _check_listed_positions(item_id: str, bundle: PluggyData) -> None:
     for investment in bundle.investments:
         inactive = str(investment.get("status") or "").upper() in INACTIVE_STATUSES
@@ -581,9 +613,11 @@ def _sync_item(client: PluggyClient, item: dict[str, Any], documents: household.
     member_id = int(item.get("member_id") or household.PRIMARY_ID)
     member_name = item.get("member_name")
     run_id = _run_start("Meu Pluggy")
+    bundle: PluggyData | None = None
     try:
         bundle = client.collect(item_id)
         normalized_item_id = str(bundle.item.get("id") or item_id).strip().lower()
+        _refuse_empty(normalized_item_id, bundle)
         institution = detect_institution(bundle)
         if learn_identity and household.learn_document(member_id, client.identity(normalized_item_id)):
             documents = household.Documents()
@@ -609,27 +643,42 @@ def _sync_item(client: PluggyClient, item: dict[str, Any], documents: household.
         elif not bundle.positions_complete:
             message = f"{label}: sincronização parcial; posições anteriores foram preservadas."
         _run_finish(run_id, status, records_read, records_written, message, external_updated_at)
+        conexoes.record(item_id, status, message, bundle.item)
         return {"status": status, "records_read": records_read, "records_written": records_written, "message": message}
     except (PluggyError, RuntimeError) as exc:
         message = f"Item {item_id[:8]}…: {str(exc)[:450]}"
         _run_finish(run_id, "failed", 0, 0, message)
+        conexoes.record(item_id, "failed", str(exc), bundle.item if bundle else None,
+                        transient=getattr(exc, "transient", False))
         return {"status": "failed", "records_read": 0, "records_written": 0, "message": message}
     except Exception:
         message = f"Item {item_id[:8]}…: falha inesperada na sincronização Pluggy."
         _run_finish(run_id, "failed", 0, 0, message)
+        conexoes.record(item_id, "failed", "Falha inesperada ao gravar os dados deste banco.")
         return {"status": "failed", "records_read": 0, "records_written": 0, "message": message}
 
 
-def _failed_connection(label: str, message: str, count: int) -> list[dict[str, Any]]:
+def _failed_connection(label: str, message: str, group: list[dict[str, Any]], exc: Exception) -> list[dict[str, Any]]:
     run_id = _run_start(f"Meu Pluggy · {label}")
     _run_finish(run_id, "failed", 0, 0, message[:500])
-    return [{"status": "failed", "records_read": 0, "records_written": 0, "message": message}] * max(count, 1)
+    for item in group:
+        conexoes.record(item["item_id"], "failed", str(exc), transient=getattr(exc, "transient", False),
+                        whole_connection=True)
+    return [{"status": "failed", "records_read": 0, "records_written": 0, "message": message}] * len(group)
 
 
-def sync_pluggy(item_id: str | None = None) -> dict[str, Any]:
+def sync_pluggy(item_id: str | None = None, only: Iterable[str] | None = None) -> dict[str, Any]:
     """Sincroniza os itens de todas as conexões, uma sessão por conexão (cada uma com as próprias credenciais).
-    Uma conexão ou um item com falha não barra os demais."""
+    Uma conexão ou um item com falha não barra os demais. `only` limita aos itens cadastrados que estão na lista."""
+    with paused(timeout=0):
+        return _sync_pluggy(item_id, only)
+
+
+def _sync_pluggy(item_id: str | None, only: Iterable[str] | None) -> dict[str, Any]:
     items = household.items()
+    if only is not None:
+        wanted_ids = set(only)
+        items = [i for i in items if i["item_id"] in wanted_ids]
     if item_id:
         wanted = item_id.strip().lower()
         items = [i for i in items if i["item_id"] == wanted] or [
@@ -653,7 +702,7 @@ def sync_pluggy(item_id: str | None = None) -> dict[str, Any]:
             client = PluggyClient(get_secret(id_key) or "", get_secret(secret_key) or "")
         except (PluggyError, RuntimeError) as exc:
             message = f"{label}: {exc}" if many else str(exc)
-            results += _failed_connection(label, message, len(group))
+            results += _failed_connection(label, message, group, exc)
             continue
         with client:
             results += [_sync_item(client, item, documents, learn_identity=shared) for item in group]
@@ -857,6 +906,25 @@ def auto_daily_quotes_once() -> None:
         return
 
 
+def auto_pluggy_once() -> None:
+    """Sincroniza os bancos uma vez por dia, logo depois de abrir o app. O Meu Pluggy só renova os dados uma vez por
+    dia, então mais do que isso não traria nada. O item que falha tenta de novo depois (conexoes.due_items)."""
+    if not conexoes.auto_enabled():
+        return
+    due = conexoes.due_items()
+    if not due:
+        return
+    try:
+        sync_pluggy(only=due)
+    except SyncError:
+        return  # o motivo já ficou no histórico e em Revisar
+
+
 def quote_scheduler(stop_event: threading.Event) -> None:
+    """Rotinas de fundo enquanto o app está aberto. O backup vem antes de a sincronização mexer na base."""
     while not stop_event.wait(60):
-        auto_daily_quotes_once()
+        for routine in (copias.auto_weekly_once, auto_pluggy_once, auto_daily_quotes_once):
+            try:
+                routine()
+            except Exception:  # noqa: BLE001 - uma rotina com erro não pode parar as outras nem o servidor
+                log.exception("Falha inesperada na rotina %s", routine.__name__)

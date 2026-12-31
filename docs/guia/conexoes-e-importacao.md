@@ -30,6 +30,14 @@ O `Manual-de-conexoes.html`, que vem dentro do zip de distribuição, mostra cad
 3. Salve. O Client ID, o Client Secret e os Item IDs precisam ser da mesma aplicação.
 4. No painel, clique em **Sincronizar** e escolha **Open Finance**.
 
+Depois disso, os bancos sincronizam sozinhos uma vez por dia, cerca de um minuto depois de abrir o app. É o ritmo em
+que o Meu Pluggy renova os dados. Um banco que falha tenta de novo até três vezes no dia, com três horas de intervalo.
+Para desligar, use **Configurações › Open Finance**.
+
+**Revisar** avisa quando um banco precisa de você: autorização vencida ou a até 15 dias de vencer, acesso recusado,
+falha na sincronização ou dados parados há quatro dias ou mais. Falta de internet só vira aviso depois de dois dias. A
+autorização do Meu Pluggy dura um ano; ao renovar, confira se o Item ID mudou.
+
 Cada Item ID sincroniza separadamente: um item com falha não impede os demais. A instituição de cada item é
 reconhecida pelo código do banco da conta.
 
@@ -47,7 +55,7 @@ O que muda:
 
 - As contas de quem não é o titular principal ganham o sufixo “ · Nome” (ex.: “Nubank Cartão · Ana”), então dois
   Nubank não se misturam.
-- O seletor **Casa / cada pessoa** na barra do topo filtra todas as telas.
+- O seletor **Casa / cada pessoa** no menu **Casa** filtra todas as telas.
 - Cada titular pode ter metas de alocação próprias. As metas de gastos são sempre da casa.
 - O Pix entre titulares vira *Transferência entre titulares* e fica fora de receitas e despesas: pelo CPF dos dois
   lados ou, sem CPF, quando a saída de um e a entrada do outro têm o mesmo valor em até um dia.
@@ -109,7 +117,7 @@ Uma saída de conta casa 1 a 1 com uma entrada de mesmo valor:
 Os dois lados viram movimento interno. Assim o salário que cai no Itaú conta como receita uma vez só, e a TED para o
 Nubank não vira despesa nem receita.
 
-A página **Pendências** (o sino da barra do topo) lista as divergências, as transferências próprias sem o outro lado
+A página **Revisar › Pendências** lista as divergências, as transferências próprias sem o outro lado
 (conta não conectada), os avisos dos ativos e, recolhidos, os pares conciliados.
 
 ## Mercado: cotações, Ibovespa e CDI

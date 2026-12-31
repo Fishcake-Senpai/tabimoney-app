@@ -111,6 +111,7 @@ def list_recurring(member: int | None = None, include_inactive: bool = False) ->
         item = dict(r)
         item["adjust_business_day"] = bool(item["adjust_business_day"])
         item["active"] = bool(item["active"])
+        item["variable_amount"] = bool(item["variable_amount"])
         item["frequency_label"] = FREQUENCIES.get(item["frequency"], item["frequency"])
         out.append(item)
     return out
@@ -133,8 +134,10 @@ def save_recurring(
     recurring_id: int | None = None,
     member: int | None = None,
     author: str = "usuario",
+    variable_amount: bool | None = None,
 ) -> dict[str, Any]:
-    """Cria ou atualiza uma conta fixa."""
+    """Cria ou atualiza uma conta fixa. `variable_amount` (luz, água) casa pela descrição, com qualquer valor;
+    None mantém o que está salvo."""
     if frequency not in FREQUENCIES:
         raise ValueError(f"Frequência inválida: {frequency!r}. Use: {', '.join(FREQUENCIES)}.")
     if int(amount_cents) == 0:
@@ -157,18 +160,20 @@ def save_recurring(
             spending._register(conn, clean_cat, author)
         if recurring_id:
             found = conn.execute(
-                "SELECT id FROM recurring_transaction WHERE id = ? AND deleted_at IS NULL",
+                "SELECT id, variable_amount FROM recurring_transaction WHERE id = ? AND deleted_at IS NULL",
                 (int(recurring_id),),
             ).fetchone()
             if not found:
                 raise ValueError("Conta fixa não encontrada.")
+            varies = bool(found["variable_amount"]) if variable_amount is None else variable_amount
             conn.execute(
                 "UPDATE recurring_transaction SET account_id = ?, description = ?, amount_cents = ?, "
                 "category = ?, frequency = ?, day_of_month = ?, start_date = ?, end_date = ?, "
-                "adjust_business_day = ?, active = ?, match_pattern = ?, note = ? WHERE id = ?",
+                "adjust_business_day = ?, active = ?, match_pattern = ?, note = ?, variable_amount = ? WHERE id = ?",
                 (
                     aid, desc, int(amount_cents), clean_cat, frequency, dom, iso_start, iso_end,
-                    1 if adjust_business_day else 0, 1 if active else 0, pattern, clean_note, int(recurring_id),
+                    1 if adjust_business_day else 0, 1 if active else 0, pattern, clean_note,
+                    1 if varies else 0, int(recurring_id),
                 ),
             )
             rid = int(recurring_id)
@@ -176,11 +181,12 @@ def save_recurring(
             cursor = conn.execute(
                 "INSERT INTO recurring_transaction("
                 "account_id, description, amount_cents, category, frequency, day_of_month, start_date, end_date, "
-                "adjust_business_day, active, match_pattern, note, author"
-                ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "adjust_business_day, active, match_pattern, note, author, variable_amount"
+                ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     aid, desc, int(amount_cents), clean_cat, frequency, dom, iso_start, iso_end,
                     1 if adjust_business_day else 0, 1 if active else 0, pattern, clean_note, author,
+                    1 if variable_amount else 0,
                 ),
             )
             rid = int(cursor.lastrowid)
@@ -203,9 +209,11 @@ def delete_recurring(recurring_id: int) -> dict[str, Any]:
 
 # ---------------------------------------------------------------- baixa automática (matching)
 
-def _amount_matches(expected: int, actual: int) -> bool:
+def _amount_matches(expected: int, actual: int, variable: bool = False) -> bool:
     if (expected < 0) != (actual < 0):
         return False
+    if variable:  # luz, água: o valor muda todo mês; quem decide é a descrição
+        return True
     diff = abs(abs(expected) - abs(actual))
     return diff <= max(MATCH_AMOUNT_TOLERANCE_CENTS, int(abs(expected) * MATCH_AMOUNT_TOLERANCE_PCT))
 
@@ -273,11 +281,11 @@ def match_recurring(window_start: date | None = None, window_end: date | None = 
                 gap = abs((date.fromisoformat(tx["transaction_date"]) - due).days)
                 if gap > MATCH_DATE_WINDOW_DAYS:
                     continue
-                if not _amount_matches(int(rec["amount_cents"]), int(tx["amount_cents"])):
+                if not _amount_matches(int(rec["amount_cents"]), int(tx["amount_cents"]), rec["variable_amount"]):
                     continue
                 desc_ok = _description_matches(rec, tx["description"])
                 exact_amt = int(tx["amount_cents"]) == int(rec["amount_cents"])
-                if not desc_ok and not (exact_amt and gap <= 3):
+                if not desc_ok and (rec["variable_amount"] or not (exact_amt and gap <= 3)):
                     continue
                 # Menor score = melhor casamento (descrição + valor exato + menor distância em dias)
                 score = (0 if desc_ok else 10) + (0 if exact_amt else 5) + gap
@@ -375,6 +383,7 @@ def month_schedule(month: str | None = None, member: int | None = None, today: d
                 "description": rec["description"],
                 "account_name": rec["account_name"],
                 "category": rec["category"] or "Outros",
+                "variable_amount": rec["variable_amount"],
                 "frequency": rec["frequency"],
                 "frequency_label": rec["frequency_label"],
                 "due_date": due_iso,
@@ -400,3 +409,28 @@ def month_schedule(month: str | None = None, member: int | None = None, today: d
         "count_pending": sum(1 for i in items if i["status"] == "pendente"),
         "count_overdue": sum(1 for i in items if i["status"] == "atrasado"),
     }
+
+
+OVERDUE_WINDOW_DAYS = 30
+
+
+def overdue(member: int | None = None, today: date | None = None) -> list[dict[str, Any]]:
+    """Contas fixas que venceram nos últimos 30 dias e ainda não tiveram baixa, da mais antiga para a mais nova.
+    Só lê: a baixa automática roda ao importar, ao sincronizar e na tela de contas fixas."""
+    today = today or date.today()
+    start, end = today - timedelta(days=OVERDUE_WINDOW_DAYS), today - timedelta(days=1)
+    settled = {
+        (int(r["recurring_id"]), str(r["recurring_due_date"]))
+        for r in rows(
+            "SELECT recurring_id, recurring_due_date FROM cash_transaction WHERE recurring_id IS NOT NULL "
+            "AND deleted_at IS NULL AND recurring_due_date BETWEEN ? AND ?", (start.isoformat(), end.isoformat()),
+        )
+    }
+    items = [
+        {"recurring_id": int(rec["id"]), "description": rec["description"], "due_date": due.isoformat(),
+         "amount_cents": int(rec["amount_cents"])}
+        for rec in list_recurring(member=member)
+        for due in occurrences(rec, start, end)
+        if (int(rec["id"]), due.isoformat()) not in settled
+    ]
+    return sorted(items, key=lambda i: (i["due_date"], i["description"]))

@@ -9,6 +9,7 @@ from __future__ import annotations
 import calendar
 import json
 import re
+import statistics
 import unicodedata
 from collections import Counter, defaultdict
 from datetime import date, timedelta
@@ -394,6 +395,11 @@ def delete_rule(rule_id: int) -> None:
 
 # ---------------------------------------------------------------- tendência
 
+def net_cents(t: dict[str, Any]) -> int:
+    """Valor que conta em gastos e receitas: o do lançamento menos o reembolso ligado (app/services/refunds.py)."""
+    return int(t.get("net_cents", t["amount_cents"]))
+
+
 def _spend_kind(t: dict[str, Any]) -> bool:
     """Entra no gasto: saída, ou estorno (entrada fora das categorias de receita), nunca movimento interno ou ignorado."""
     if t.get("is_ignored") or t.get("exclude_from_pnl") or t.get("effective_exclude_from_pnl"):
@@ -410,7 +416,7 @@ def monthly_by_category(transactions: list[dict[str, Any]], months: list[str]) -
     for t in transactions:
         month = t["transaction_date"][:7]
         if month in wanted and _spend_kind(t):
-            table[t["category"] or "Outros"][month] -= int(t["amount_cents"])
+            table[t["category"] or "Outros"][month] -= net_cents(t)
     return table
 
 
@@ -466,7 +472,7 @@ def category_trends(transactions: list[dict[str, Any]], today: date | None = Non
             t for t in transactions
             if t["transaction_date"][:7] == last and (t["category"] or "Outros") == change["category"] and _spend_kind(t)
         ]
-        change["drivers"] = sorted(drivers, key=lambda t: t["amount_cents"])[:3]
+        change["drivers"] = sorted(drivers, key=net_cents)[:3]
     totals = [sum(c["values"][i] for c in categories) for i in range(len(months))]
     return {"months": months, "last": last, "base": base, "categories": categories, "changes": changes[:8],
             "totals": totals, "pace": pace}
@@ -484,12 +490,53 @@ def merchant(description: str) -> str:
     return re.sub(r"\s*\(?\d{1,2}/\d{1,2}\)?$", "", text) or "Sem descrição"
 
 
+_PARCELA = re.compile(r"(?:parc(?:ela)?\.?\s*)?\(?(\d{1,2})\s*(?:/|de)\s*(\d{1,2})\)?\s*$", re.I)
+
+
+def parcela(descricao: str) -> tuple[int, int] | None:
+    """'Magazine Luiza 3/10' → (3, 10). Só vale de 1/2 até 48/48."""
+    m = _PARCELA.search((descricao or "").strip())
+    if not m:
+        return None
+    n, total = int(m.group(1)), int(m.group(2))
+    return (n, total) if 1 <= n <= total and 2 <= total <= 48 else None
+
+
+def stable_charges(transactions: list[dict[str, Any]], months: list[str], minimum: int = 3) -> dict[str, dict[str, Any]]:
+    """Contas e assinaturas: o mesmo estabelecimento em pelo menos `minimum` dos meses, no máximo duas vezes por mês
+    e com valor estável (contas de casa variam mais, como a luz). Recebe só saídas que são gasto; parcelas não contam. O valor estável é
+    o cobrado; o mensal já desconta o reembolso ligado (o aluguel que alguém divide)."""
+    wanted = set(months)
+    groups: dict[str, dict[str, Any]] = {}
+    for t in transactions:
+        month = t["transaction_date"][:7]
+        if month not in wanted or t["amount_cents"] >= 0 or parcela(t["description"]):
+            continue
+        name = merchant(t["description"])
+        group = groups.setdefault(normalize(name), {"name": name, "category": t["category"] or "Outros", "months": defaultdict(list),
+                                          "net": defaultdict(int)})
+        group["months"][month].append(-int(t["amount_cents"]))
+        group["net"][month] -= net_cents(t)
+    output = {}
+    for key, group in groups.items():
+        by_month = group["months"]
+        if len(by_month) < minimum or any(len(v) > 2 for v in by_month.values()):
+            continue
+        charges = [v for values in by_month.values() for v in values]
+        tolerance = 1.6 if group["category"] in ("Casa", "Moradia") else 1.25
+        if min(charges) <= 0 or max(charges) / min(charges) > tolerance:
+            continue
+        output[key] = {"name": group["name"], "category": group["category"],
+                       "monthly": int(statistics.median(group["net"].values()))}
+    return output
+
+
 def _cumulative(items: list[dict[str, Any]], month: str, days: int, upto: int | None = None) -> list[int | None]:
     """Gasto acumulado dia a dia no mês; dias além do mês de referência caem no último dia."""
     daily = [0] * days
     for t in items:
         if t["transaction_date"][:7] == month:
-            daily[min(int(t["transaction_date"][8:10]), days) - 1] -= int(t["amount_cents"])
+            daily[min(int(t["transaction_date"][8:10]), days) - 1] -= net_cents(t)
     output: list[int | None] = []
     acc = 0
     for index, value in enumerate(daily):
@@ -522,7 +569,7 @@ def category_detail(transactions: list[dict[str, Any]], category: str, today: da
     since = (window[0] if window else current) + "-01"
     by_month: dict[str, int] = defaultdict(int)
     for t in items:
-        by_month[t["transaction_date"][:7]] -= int(t["amount_cents"])
+        by_month[t["transaction_date"][:7]] -= net_cents(t)
 
     days_in_month = calendar.monthrange(today.year, today.month)[1]
     pace = days_in_month / today.day
@@ -536,8 +583,8 @@ def category_detail(transactions: list[dict[str, Any]], category: str, today: da
 
     recent = [t for t in items if t["transaction_date"] >= since]
     purchases = [t for t in recent if t["amount_cents"] < 0]
-    refunds = sum(int(t["amount_cents"]) for t in recent if t["amount_cents"] > 0)
-    spent_window = sum(-int(t["amount_cents"]) for t in recent)
+    refunds = sum(net_cents(t) if t["amount_cents"] > 0 else net_cents(t) - int(t["amount_cents"]) for t in recent)
+    spent_window = sum(-net_cents(t) for t in recent)
     ranking = sorted(
         ((c, sum(v.values())) for c, v in monthly_by_category(transactions, window + [current]).items()),
         key=lambda item: -item[1],
@@ -551,7 +598,7 @@ def category_detail(transactions: list[dict[str, Any]], category: str, today: da
         name = merchant(t["description"])
         g = groups.setdefault(normalize(name), {"names": Counter(), "value": 0, "count": 0, "months": set(), "last": ""})
         g["names"][name] += 1
-        g["value"] -= int(t["amount_cents"])
+        g["value"] -= net_cents(t)
         if t["amount_cents"] < 0:
             g["count"] += 1
         g["months"].add(t["transaction_date"][:7])
@@ -569,7 +616,7 @@ def category_detail(transactions: list[dict[str, Any]], category: str, today: da
     weekday_value, weekday_count = [0] * 7, [0] * 7
     for t in purchases:
         wd = date.fromisoformat(t["transaction_date"]).weekday()
-        weekday_value[wd] -= int(t["amount_cents"])
+        weekday_value[wd] -= net_cents(t)
         weekday_count[wd] += 1
 
     # ritmo do mês: acumulado dia a dia contra o mês passado e a média dos 3 últimos meses fechados
@@ -588,7 +635,7 @@ def category_detail(transactions: list[dict[str, Any]], category: str, today: da
 
     def ticket(month_list: list[str]) -> tuple[float, float]:
         chosen = [t for t in purchases if t["transaction_date"][:7] in month_list]
-        value = sum(-int(t["amount_cents"]) for t in chosen)
+        value = sum(-net_cents(t) for t in chosen)
         return (value / len(chosen) if chosen else 0, len(chosen) / len(month_list) if month_list else 0)
 
     ticket_recent, freq_recent = ticket(closed[-3:])
@@ -640,7 +687,7 @@ def category_detail(transactions: list[dict[str, Any]], category: str, today: da
     if all_window > 0 and spent_window > 0 and rank:
         note(f"É a {rank}ª maior categoria nos últimos 12 meses, com {spent_window / all_window:.0%} dos seus gastos.")
     if refunds > 0:
-        note(f"Estornos de {brl_compact(refunds)} nos últimos 12 meses já estão abatidos.")
+        note(f"Estornos e reembolsos de {brl_compact(refunds)} nos últimos 12 meses já estão abatidos.")
 
     return {
         "category": category,
@@ -652,7 +699,7 @@ def category_detail(transactions: list[dict[str, Any]], category: str, today: da
         "share": spent_window / all_window if all_window > 0 else None, "rank": rank,
         "count": len(purchases), "ticket": spent_window // len(purchases) if purchases else 0,
         "merchants": merchants,
-        "biggest": sorted(purchases, key=lambda t: t["amount_cents"])[:5],
+        "biggest": sorted(purchases, key=net_cents)[:5],
         "weekday": {"labels": WEEKDAYS, "values": weekday_value, "counts": weekday_count},
         "pace_series": pace_series,
         "insights": insights,

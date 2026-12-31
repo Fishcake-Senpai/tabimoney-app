@@ -12,12 +12,15 @@ from datetime import date
 import pytest
 from playwright.sync_api import Page, expect
 
-MENU = [("Início", "/"), ("Gastos", "/contas"), ("Investimentos", "/investimentos"), ("Sugestões", "/recomendacoes"),
-        ("Imposto de renda", "/imposto-de-renda"), ("Configurações", "/configuracoes")]
-ABAS_INVESTIMENTOS = [("Ações e FIIs", "/carteira"), ("Renda fixa", "/renda-fixa"), ("Previdência", "/previdencia"),
-                      ("Proventos", "/rendimentos"), ("Metas", "/metas"), ("Resumo", "/investimentos")]
-ABAS_GASTOS = [("Lançamentos", "/contas/lancamentos"), ("Orçamento", "/contas/orcamento"), ("Resumo", "/contas")]
+MENU = [("Início", "/"), ("Gastos", "/contas"), ("Investimentos", "/investimentos"), ("Bens", "/patrimonio"),
+        ("Impostos", "/imposto-de-renda"), ("Revisar", "/revisar")]
+ABAS_INVESTIMENTOS = [("Ativos", "/carteira"), ("Proventos", "/rendimentos"), ("Metas", "/metas"), ("Resumo", "/investimentos")]
+ABAS_GASTOS = [("Lançamentos", "/contas/lancamentos"), ("Planejamento", "/contas/orcamento"), ("Resumo", "/contas")]
+ABAS_REVISAR = [("Pendências", "/conciliacao"), ("Sugestões da IA", "/recomendacoes"), ("Análises", "/analises"), ("Tudo", "/revisar")]
+SEGUNDO_NIVEL = [("/carteira", "Renda fixa", "/renda-fixa"), ("/renda-fixa", "Previdência", "/previdencia"), ("/previdencia", "Ações e FIIs", "/carteira"),
+                 ("/contas/orcamento", "Contas fixas", "/contas/fixas"), ("/contas/fixas", "Orçamento", "/contas/orcamento")]
 PAGINAS = [c for _, c in MENU] + [c for _, c in ABAS_INVESTIMENTOS + ABAS_GASTOS if c not in {"/investimentos", "/contas"}] + [
+    "/renda-fixa", "/previdencia", "/contas/fixas", "/recomendacoes", "/configuracoes",
     "/conciliacao", "/importar", "/analises", "/ativo/EGIE3", "/contas/gastos/Mercado",
     "/imposto-de-renda/acoes", "/imposto-de-renda/deducoes", "/imposto-de-renda/declaracao"]
 
@@ -28,9 +31,9 @@ def _aviso(page: Page):
 
 
 def _titular(page: Page, nome: str):
-    """Troca a visão pelo menu de titular da barra do topo."""
+    """Troca a visão pelo menu Casa, no pé do menu lateral."""
     page.locator(".member-btn").click()
-    page.locator(".member-switch").get_by_role("button", name=nome).click()
+    page.locator("#pop-casa .member-switch").get_by_role("button", name=nome).click()
 
 
 # ---------------------------------------------------------------- navegação
@@ -44,7 +47,7 @@ def test_menu_abre_todas_as_paginas_sem_erro_de_javascript(page: Page, base_url)
         expect(page.locator("h1")).to_be_visible()
 
 
-def test_abas_de_investimentos_e_de_gastos(page: Page, base_url):
+def test_abas_de_investimentos_gastos_e_revisar(page: Page, base_url):
     page.goto("/investimentos")
     for rotulo, caminho in ABAS_INVESTIMENTOS:
         page.locator("nav.tabs a", has_text=rotulo).click()
@@ -56,6 +59,54 @@ def test_abas_de_investimentos_e_de_gastos(page: Page, base_url):
         page.locator("nav.tabs a", has_text=rotulo).click()
         expect(page).to_have_url(base_url + caminho)
         expect(page.locator(".sidebar a[aria-current=page]")).to_have_text(re.compile("Gastos"))
+    page.goto("/revisar")
+    for rotulo, caminho in ABAS_REVISAR:
+        page.locator("nav.tabs a", has_text=rotulo).click()
+        expect(page).to_have_url(base_url + caminho)
+        expect(page.locator(".sidebar a[aria-current=page]")).to_have_text(re.compile("Revisar"))
+    for origem, rotulo, destino in SEGUNDO_NIVEL:
+        page.goto(origem)
+        page.locator("nav.subtabs a", has_text=rotulo).click()
+        expect(page).to_have_url(base_url + destino)
+
+
+@pytest.mark.parametrize(("item", "caminho", "dialogo"), [
+    ("Importar arquivo", "/importar", None), ("Novo lançamento", "/contas/lancamentos", "#dlg-novo-tx"),
+    ("Nova conta fixa", "/contas/fixas", "#dlg-nova-fixa"), ("Novo bem", "/patrimonio", "#dlg-novo-bem"),
+    ("Aporte na previdência", "/previdencia", "#dlg-aporte"),
+])
+def test_adicionar_abre_o_formulario_certo(page: Page, item, caminho, dialogo):
+    page.goto("/")
+    page.get_by_role("button", name="Adicionar", exact=True).click()
+    page.locator("#pop-add").get_by_role("link", name=item).click()
+    expect(page).to_have_url(re.compile(re.escape(caminho)))
+    if dialogo:
+        expect(page.locator(dialogo)).to_be_visible()
+        # na própria tela, abre de novo sem recarregar
+        page.locator(dialogo).get_by_role("button", name="Fechar").click()
+        page.get_by_role("button", name="Adicionar", exact=True).click()
+        page.locator("#pop-add").get_by_role("link", name=item).click()
+        expect(page.locator(dialogo)).to_be_visible()
+
+
+@pytest.mark.parametrize(("caminho", "botao", "dialogo"), [
+    ("/contas/fixas", "Nova conta fixa", "#dlg-nova-fixa"),
+])
+def test_botao_da_tela_abre_o_formulario(page: Page, caminho, botao, dialogo):
+    page.goto(caminho)
+    page.locator(".page-head").get_by_role("button", name=botao).click()
+    expect(page.locator(dialogo)).to_be_visible()
+
+
+def test_menu_casa_leva_as_configuracoes(page: Page, base_url):
+    page.goto("/")
+    page.locator(".member-btn").click()
+    menu = page.locator("#pop-casa")
+    expect(menu).to_be_visible()
+    caixa = menu.bounding_box()
+    assert caixa["y"] >= 0 and caixa["y"] + caixa["height"] <= page.viewport_size["height"]
+    menu.get_by_role("link", name="Configurações").click()
+    expect(page).to_have_url(base_url + "/configuracoes")
 
 
 @pytest.mark.parametrize("caminho", ["/", "/investimentos", "/carteira"])
@@ -121,12 +172,12 @@ def test_seletor_de_titular_filtra_e_volta_para_a_casa(page: Page):
     _titular(page, "Marina")
     expect(page).to_have_url(re.compile(r"/contas/lancamentos$"))
     expect(page.locator(".member-btn")).to_contain_text("Marina")
-    expect(page.locator(".member-note")).to_contain_text("Marina")
+    expect(page.locator("#pop-casa .member-note")).to_contain_text("Marina")
     expect(lista).to_contain_text("Carrefour Hiper")
     expect(lista).not_to_contain_text("Supermercado Pão de Açúcar")
 
     _titular(page, "Casa")
-    expect(page.locator(".member-note")).to_have_count(0)
+    expect(page.locator("#pop-casa .member-note")).to_have_count(0)
     expect(lista).to_contain_text("Supermercado Pão de Açúcar")
 
 
@@ -147,12 +198,12 @@ def test_cadastrar_e_excluir_titular(aceitar_confirmacoes: Page):
     novo.get_by_label("Novo titular").fill("Bia")
     novo.get_by_role("button", name="Adicionar titular").click()
     expect(_aviso(page)).to_contain_text("Bia cadastrado(a) como titular.")
-    expect(page.locator(".member-switch button", has_text="Bia")).to_have_count(1)  # dentro do menu fechado
+    expect(page.locator("#pop-casa .member-switch button", has_text="Bia")).to_have_count(1)  # dentro do menu fechado
 
     page.get_by_role("button", name="Editar Bia").click()
     page.get_by_role("button", name="Excluir Bia").click()
     expect(_aviso(page)).to_contain_text("Titular excluído.")
-    expect(page.locator(".member-switch button", has_text="Bia")).to_have_count(0)
+    expect(page.locator("#pop-casa .member-switch button", has_text="Bia")).to_have_count(0)
 
 
 def test_cpf_invalido_mostra_erro(page: Page):
@@ -195,7 +246,8 @@ def test_criar_e_excluir_conexao_pluggy(aceitar_confirmacoes: Page):
 
 def test_sincronizar_sem_internet_avisa_sem_quebrar(page: Page):
     page.goto("/contas")
-    page.get_by_role("button", name="Sincronizar").click()
+    page.locator(".member-btn").click()
+    page.locator("#pop-casa").get_by_role("button", name="Sincronizar").click()
     expect(page).to_have_url(re.compile(r"/contas$"))
     expect(page.locator(".flash-stack .flash").first).to_be_visible()
     expect(page.locator("h1")).to_be_visible()
@@ -224,13 +276,96 @@ def test_ultimo_lancamento_do_inicio_abre_o_painel(page: Page):
     expect(page.locator("#dlg-tx")).to_be_hidden()
 
 
-def test_busca_da_lista_filtra_sem_recarregar(page: Page):
+def test_busca_da_lista(page: Page):
     page.goto("/contas/lancamentos")
     page.get_by_label("Buscar lançamentos").fill("anthropic")
+    page.keyboard.press("Enter")
     visiveis = page.locator("#tx [data-row]:visible")
     expect(visiveis.first).to_contain_text("Anthropic")
     assert all("Anthropic" in t for t in visiveis.all_inner_texts())
     expect(page.locator("[data-count-for=tx]")).not_to_contain_text("150")
+
+
+def test_busca_acha_o_que_esta_fora_da_primeira_pagina(page: Page, base_url):
+    """A lista abre com 150 lançamentos; a busca precisa achar os mais antigos e sobreviver ao recarregar."""
+    page.goto("/contas/lancamentos")
+    contador = page.locator("[data-count-for=tx]")
+    expect(contador).to_contain_text("mostrando os 150")
+    page.get_by_label("Buscar lançamentos").fill("aluguel")
+    page.get_by_role("button", name="Buscar").click()
+    expect(contador).not_to_contain_text("mostrando")
+    assert page.locator("#tx [data-row]").count() > 12
+    expect(page).to_have_url(base_url + "/contas/lancamentos?busca=aluguel")
+    # salvar pelo painel lateral volta para a mesma busca
+    page.locator("#tx button[data-tx]").first.click()
+    expect(page.locator("#dlg-tx")).to_be_visible()
+    assert page.locator('#dlg-tx input[name="back"]').first.input_value() == "/contas/lancamentos?busca=aluguel"
+    page.keyboard.press("Escape")
+    page.get_by_label("Selecionar visíveis").check()
+    expect(page.locator("#tx-batch-bar")).to_be_visible()
+    page.reload()
+    expect(page.get_by_label("Buscar lançamentos")).to_have_value("aluguel")
+    page.get_by_role("link", name="Limpar filtros").click()
+    expect(contador).to_contain_text("mostrando os 150")
+
+
+def test_filtro_de_periodo_e_valor(page: Page):
+    page.goto("/contas/lancamentos")
+    page.get_by_text("Período e valor").click()
+    page.get_by_label("Valor mínimo (R$)").fill("2.800")
+    page.get_by_label("Valor máximo (R$)").fill("2.800")
+    page.get_by_role("button", name="Filtrar").click()
+    linhas = page.locator("#tx [data-row]")
+    expect(linhas.first).to_contain_text("Aluguel")
+    assert all("2.800,00" in t for t in linhas.all_inner_texts())
+
+
+def test_escolher_categoria_ja_filtra(page: Page, base_url):
+    page.goto("/contas/lancamentos")
+    page.get_by_label("Categoria", exact=True).first.select_option("Pets")
+    expect(page).to_have_url(base_url + "/contas/lancamentos?categoria=Pets")
+    assert all("Pets" in t for t in page.locator("#tx [data-row]").all_inner_texts())
+
+
+def test_ligar_e_desligar_reembolso(page: Page, base_url):
+    """Do painel da entrada até a compra: a lista mostra quanto ela conta, e desligar volta ao que era."""
+    page.goto("/contas/lancamentos?busca=bianca")
+    page.locator("#tx button[data-tx]").first.click()
+    page.locator("#dlg-tx").get_by_role("link", name="Ligar a uma compra").click()
+    expect(page.locator("h1")).to_have_text("Reembolso")
+    page.get_by_role("button", name="Ligar Pizzaria Bráz").click()
+    expect(_aviso(page)).to_contain_text("Pizzaria Bráz agora conta como R$ 80,00.")
+    page.get_by_role("link", name="Voltar").click()
+    expect(page).to_have_url(base_url + "/contas/lancamentos?busca=bianca")
+    page.goto("/contas/lancamentos?busca=pizzaria")
+    linha = page.locator("#tx button[data-tx]").first
+    expect(linha).to_contain_text("gasto real R$ 80,00")
+    linha.click()
+    expect(page.locator("#dlg-tx")).to_contain_text("Voltaram R$ 80,00. O gasto conta como R$ 80,00.")
+    page.locator("#dlg-tx").get_by_role("link", name="Ver ou mudar").click()
+    page.get_by_role("button", name="Desligar Pix recebido · Bianca Rocha").click()
+    expect(_aviso(page)).to_contain_text("Ligação desfeita.")
+
+
+def test_editar_conta_fixa(page: Page):
+    page.goto("/contas/fixas")
+    page.get_by_role("button", name="Editar Energia").click()
+    dialogo = page.locator("dialog[open]")
+    expect(dialogo.get_by_label("O valor varia todo mês")).to_be_checked()
+    dialogo.get_by_label("Valor (R$)").fill("230,00")
+    dialogo.get_by_role("button", name="Salvar").click()
+    expect(page.locator("main")).to_contain_text("230,00")
+    expect(page.locator("main")).to_contain_text("valor varia")
+
+
+def test_receitas_e_despesas_em_uma_linha_no_celular(page: Page):
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.goto("/contas")
+    valores = page.locator(".hero-side dd")
+    assert valores.count() == 3
+    assert all(a <= 26 for a in valores.evaluate_all("els => els.map(e => e.getBoundingClientRect().height)"))
+    base = max(valores.evaluate_all("els => els.map(e => e.getBoundingClientRect().bottom)"))
+    assert page.locator(".hero-card .progress").bounding_box()["y"] - base >= 8
 
 
 def test_exportar_relatorio_abre_em_outra_aba(page: Page):
@@ -451,15 +586,13 @@ def test_interruptor_salva_sozinho(page: Page):
     expect(page.locator("#update_check")).to_be_checked(checked=antes)
 
 
-def test_sino_lista_as_pendencias(page: Page, base_url):
+def test_revisar_leva_as_pendencias(page: Page, base_url):
     page.goto("/")
-    page.get_by_role("button", name=re.compile("^Pendências")).click()
-    menu = page.locator("#pop-inbox")
-    expect(menu).to_be_visible()
-    expect(menu).to_contain_text("na conciliação")
-    menu.get_by_role("link", name="Ver todas as pendências").click()
+    expect(page.locator(".nav-review .count")).to_be_visible()
+    page.locator(".nav-review").click()
+    page.locator(".main .inbox").get_by_role("link", name=re.compile("na conciliação")).click()
     expect(page).to_have_url(base_url + "/conciliacao")
-    expect(page.locator("h1")).to_have_text("Pendências")
+    expect(page.locator("nav.tabs a[aria-current=page]")).to_have_text("Pendências")
 
 
 # ---------------------------------------------------------------- dados em todas as telas
@@ -487,12 +620,13 @@ def test_ver_demonstracao_pelas_configuracoes(aceitar_confirmacoes: Page, base_u
     page.get_by_role("button", name="Novo titular").click()
     page.locator("form[action='/configuracoes/titulares']").get_by_label("Novo titular").fill("Visitante")
     page.get_by_role("button", name="Adicionar titular").click()
-    expect(page.locator(".member-switch")).to_contain_text("Visitante")
+    expect(page.locator("#pop-casa .member-switch")).to_contain_text("Visitante")
     faixa.get_by_role("button", name="Recomeçar").click()
     expect(_aviso(page)).to_contain_text("Demonstração recomeçada")
-    expect(page.locator(".member-switch")).not_to_contain_text("Visitante")
+    expect(page.locator("#pop-casa .member-switch")).not_to_contain_text("Visitante")
 
-    page.get_by_role("button", name="Sincronizar").click()
+    page.locator(".member-btn").click()
+    page.locator("#pop-casa").get_by_role("button", name="Sincronizar").click()
     expect(_aviso(page)).to_contain_text("Na demonstração, sincronizar fica desligado")
 
     faixa.get_by_role("button", name="Sair da demo").click()
@@ -533,7 +667,7 @@ def test_celular_tem_a_barra_de_abas(page: Page, base_url):
 def test_periodos_mensais_mostram_historico_completo(page: Page, path, chart, data_id):
     page.goto(path)
     if chart == 'monthly':
-        page.locator('details.fold > summary').click()
+        page.locator('details.fold > summary', has_text='Mais números').click()
     graph = page.locator(f'[data-chart="{chart}"]')
     card = graph.locator('xpath=ancestor::*[contains(concat(" ", normalize-space(@class), " "), " card ")][1]')
     for key, count in [('24M', 24), ('36M', 36), ('ALL', None), ('12M', 12)]:
@@ -699,7 +833,7 @@ def test_imposto_de_renda_cabe_no_celular(page: Page):
     page.set_viewport_size({"width": 390, "height": 800})
     for caminho in ("/imposto-de-renda", "/imposto-de-renda/acoes", "/imposto-de-renda/deducoes", "/imposto-de-renda/declaracao"):
         page.goto(caminho)
-        expect(page.locator("h1")).to_have_text("Imposto de renda")
+        expect(page.locator("h1")).to_have_text("Impostos")
         assert page.evaluate("document.documentElement.scrollWidth") <= 390, caminho
 
 
@@ -713,3 +847,47 @@ def test_boi_na_ponta_da_linha_do_patrimonio(page: Page):
     caixa, grafico = boi.bounding_box(), page.locator("[data-chart='net-worth'] svg").bounding_box()
     assert caixa["width"] > 10
     assert caixa["x"] + caixa["width"] <= grafico["x"] + grafico["width"] and caixa["y"] >= grafico["y"] - 1
+
+
+@pytest.mark.parametrize("caminho", ["/", "/contas/fixas", "/carteira", "/ativo/EGIE3", "/imposto-de-renda", "/patrimonio"])
+def test_valores_dos_cards_cabem_no_celular(page: Page, caminho):
+    """Número cortado com reticências não serve: "R$ 2.669,…" aparecia assim em telas de 390 px."""
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.goto(caminho)
+    page.evaluate("document.fonts.ready")
+    cortados = page.locator(".stat-value, .kpi-value").evaluate_all("els => els.filter(e => e.scrollWidth > e.clientWidth).map(e => e.textContent)")
+    assert not cortados, f"{caminho}: {cortados}"
+
+
+# ---------------------------------------------------------------- backup e bancos
+
+def test_senha_do_backup_baixar_e_escolher_pasta(page: Page, dados_do_servidor, tmp_path):
+    pasta = tmp_path / "nuvem"
+    pasta.mkdir()
+    page.goto("/configuracoes#dados")
+    page.get_by_role("button", name="Criar senha").click()
+    janela = page.locator("#dlg-senha-backup")
+    janela.get_by_label("Senha", exact=True).fill("senha de teste 1")
+    janela.get_by_label("Repita a senha").fill("senha de teste 1")
+    janela.get_by_role("button", name="Salvar senha").click()
+    expect(page.locator(".flash")).to_contain_text("Senha do backup salva")
+
+    with page.expect_download() as baixado:
+        page.locator("form[action='/backup'] button").click()
+    assert baixado.value.suggested_filename.endswith(".tabimoney")
+
+    page.goto("/configuracoes#dados")
+    page.get_by_role("button", name="Escolher pasta").click()
+    page.locator("#dlg-pasta-backup").get_by_label("Caminho da pasta").fill(str(pasta))
+    page.get_by_role("button", name="Salvar pasta").click()
+    expect(page.locator("#dados")).to_contain_text(str(pasta))
+    page.get_by_role("button", name="Fazer agora").click()
+    expect(page.locator(".flash")).to_contain_text("Backup salvo em")
+    assert [p.suffix for p in pasta.iterdir()] == [".tabimoney"]
+
+
+def test_banco_com_autorizacao_vencendo_leva_as_conexoes(page: Page, base_url):
+    page.goto("/revisar")
+    page.locator(".main .inbox").get_by_role("link", name=re.compile("autorização vence em")).click()
+    expect(page).to_have_url(base_url + "/configuracoes#open-finance")
+    expect(page.locator("#open-finance")).to_contain_text("Com aviso")

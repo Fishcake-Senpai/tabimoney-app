@@ -66,6 +66,8 @@ reversível*, **sensível** (`destructiveHint`; só com pedido explícito do usu
 | `gastos_criar_lancamento` | escrita reversível | `financas gastos criar-lancamento` |
 | `gastos_editar_lancamento` | escrita reversível | `financas gastos editar-lancamento` |
 | `gastos_ignorar` | escrita reversível | `financas gastos ignorar` |
+| `gastos_ligar_reembolso` | escrita reversível | `financas gastos ligar-reembolso` |
+| `gastos_desligar_reembolso` | escrita reversível | `financas gastos desligar-reembolso` |
 | `gastos_exportar_csv` | escrita (grava um arquivo) | `financas gastos exportar-csv` |
 | `importacao_desfazer` | **sensível** | `financas importacao desfazer ID` |
 | `pendencia_dispensar` | escrita reversível | `financas pendencia dispensar TIPO CHAVE` |
@@ -152,6 +154,7 @@ casa e ignoram `--titular`. Ao recomendar, diga de quem é a análise.
 | `financas gastos excluir-categoria "Delivery" --destino Outros` | Exclui uma categoria própria. Em uso e sem `--destino`, é bloqueada (sai com código 2 e mostra o que depende dela). `--destino automatica` devolve os lançamentos à categoria automática. As padrão não podem ser excluídas |
 | `financas gastos restaurar-categoria "Delivery"` | Desfaz a exclusão: o que ainda está no destino volta para a categoria |
 | `financas gastos recategorizar --id 812 813 --categoria Alimentação` | Corrige lançamentos específicos (`--automatica` desfaz) |
+| `financas gastos ligar-reembolso --reembolso 910 --compra 812` | Liga uma entrada à compra que ela devolve: pagou 200 e recebeu 150, o gasto conta como 50 no mês da compra, e a entrada sai das receitas. `gastos listar` passa a trazer `valor_apos_reembolso` nos dois. `desligar-reembolso` desfaz |
 | `financas gastos regra --contem "PAGTO SALARIO" --categoria Salário [--conta ...] [--nota "..."]` | Regra permanente, que vale para lançamentos antigos e futuros |
 | `financas gastos regras` / `financas gastos remover-regra ID` | Lista ou remove regras |
 
@@ -319,9 +322,12 @@ As regras de cálculo:
 - **Categorias:** cada uma pertence a no máximo uma meta. A meta com `"*"` (`--total`) acompanha todos os gastos do mês.
 - **Situação da meta:**
   - `estourou`: o gasto passou do limite;
-  - `risco`: a projeção passa do limite ou o gasto chegou ao % de aviso;
-  - `ok`: nenhum dos dois.
-- **Projeção:** o gasto até hoje levado ao mês inteiro; antes do 5º dia, vale o maior entre o gasto e a média de 3 meses.
+  - `risco`: a projeção passa do limite;
+  - `perto`: o gasto chegou ao % de aviso, mas a projeção cabe no limite;
+  - `ok`: nenhum deles.
+- **Projeção:** gasto fixo (conta fixa, parcela ou cobrança estável nos 3 meses anteriores) conta uma vez, o fixo que
+  ainda não caiu entra pelo valor de sempre e só o gasto variável segue o ritmo até hoje. Antes do 5º dia, vale o maior
+  entre o gasto (com o fixo esperado) e a média de 3 meses.
 
 Formato de `importar-recomendacoes`:
 
@@ -357,7 +363,7 @@ reais. Regras e fontes: `app/services/ir/parametros.py`; guia do usuário no rep
 - **Parâmetros por ano** (`app/services/ir/parametros.py`): tabelas mensal e anual, redutor da Lei 15.270,
   desconto simplificado, dependente, educação, INSS, retenção de dividendos e IRPFM, cada ano com a fonte e o que
   falta confirmar. A partir de abril de um ano, se a declaração daquele ano ainda não foi conferida
-  (`EXERCICIO_CONFIRMADO`), `ir_contexto` traz `aviso_regras` e o app mostra o aviso no sino até uma versão nova
+  (`EXERCICIO_CONFIRMADO`), `ir_contexto` traz `aviso_regras` e o app mostra o aviso em Revisar até uma versão nova
   revisar os parâmetros.
 - **Bolsa** (`ir_acoes`): preço médio por titular, juntando as corretoras; grupos comum (15%), day trade (20%) e
   FII/Fiagro (20%); isenção das ações e units com vendas de ações até R$ 20 mil no mês (day trade conta no limite);

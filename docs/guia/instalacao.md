@@ -25,8 +25,8 @@ As duas formas guardam os dados no mesmo lugar e têm as mesmas telas. O execut�
 |---|---|
 | Abrir | Dois cliques no `Tabimoney.exe` ou no atalho. |
 | Reiniciar | Abra de novo: a cópia que estiver aberta é encerrada com segurança e outra sobe. |
-| Atualizar | Use o aviso **Atualizar agora** no sino. Se preferir, substitua o `Tabimoney.exe` pelo novo e abra. |
-| Encerrar | No app, rodapé do menu lateral › **Encerrar**. Fechar a aba do navegador não encerra o servidor. |
+| Atualizar | Use o aviso **Atualizar agora** em **Revisar**. Se preferir, substitua o `Tabimoney.exe` pelo novo e abra. |
+| Encerrar | No app, menu **Casa** › **Encerrar**. Fechar a aba do navegador não encerra o servidor. |
 | Apagar tudo | Encerre o app e apague a pasta `%LOCALAPPDATA%\FinancasPessoais`. |
 
 ## macOS
@@ -44,7 +44,7 @@ As duas formas guardam os dados no mesmo lugar e têm as mesmas telas. O execut�
    - No macOS 14 ou mais antigo: botão direito no app › **Abrir** › **Abrir**.
    - Se o sistema disser que o app “está danificado”, rode no Terminal:
      `xattr -dr com.apple.quarantine /Applications/Tabimoney.app`.
-4. Dois cliques abrem o app no navegador. Clicar de novo reinicia. **Encerrar** fica no rodapé do menu lateral.
+4. Dois cliques abrem o app no navegador. Clicar de novo reinicia. **Encerrar** fica no menu **Casa**, no pé do menu lateral.
 
 No Mac, os dados ficam em `~/Library/Application Support/Tabimoney` e as chaves no **Porta-chaves (Keychain)**. Na
 primeira vez que o app salvar uma chave, o sistema pode pedir permissão: escolha **Sempre Permitir**.
@@ -59,7 +59,7 @@ O servidor MCP usa o mesmo caminho com `mcp` no lugar de `cli`.
 
 ## Atualizar
 
-O app consulta o último Release ao abrir e a cada 12 horas. Quando há versão nova, o sino da barra do topo mostra
+O app consulta o último Release ao abrir e a cada 12 horas. Quando há versão nova, **Revisar** e o Início mostram
 **Atualizar agora** (Windows), **Baixar** (macOS) e **Novidades**. A consulta é um pedido comum à API pública do
 GitHub e não envia dados financeiros.
 
@@ -90,14 +90,30 @@ Nada disso vai para a nuvem. A pasta de dados contém:
 - `demo.sqlite3` — dados fictícios da demonstração, separados dos seus.
 
 A chave da base fica no cofre do sistema, não na pasta de dados. **Não apague essa entrada do cofre**: sem ela, a
-base e os backups criptografados não abrem. A migração de uma base antiga é automática na primeira abertura.
+base e os backups feitos sem senha não abrem. A migração de uma base antiga é automática na primeira abertura.
 
 ## Backup e restauração
 
-Em **Importações**, baixe um backup SQLite ou restaure um anterior. Os backups são criptografados; os antigos em
+Tudo fica em **Configurações › Dados e backup**.
+
+**Senha do backup.** Crie uma senha de pelo menos 10 caracteres e anote em um lugar fora do computador. Com ela, os
+backups (`.tabimoney`) abrem em qualquer computador com o Tabimoney e levam os comprovantes. Sem ela, os backups
+(`.sqlite3`) só abrem no computador em que foram feitos.
+
+**Backup semanal.** Vem ligado: com o app aberto, sai uma cópia por semana e ficam as últimas 8. Com a senha criada,
+você pode escolher a pasta, de preferência em um disco externo ou na nuvem. Se a cópia falhar, o aviso aparece em
+**Revisar**.
+
+**Mudar de computador.**
+
+1. No antigo, crie a senha e clique em **Baixar backup**.
+2. No novo, instale o Tabimoney, abra **Restaurar um backup**, escolha o arquivo e digite a senha.
+3. Cole de novo o Client ID e o Client Secret da Pluggy (e o token da brapi, se usar): eles não vão no backup.
+
+Os backups são criptografados; os antigos em
 texto claro são convertidos automaticamente na primeira abertura e também continuam aceitos na restauração, sendo
 re-criptografados. Antes de substituir a base, o app valida a integridade e a versão do arquivo e salva uma cópia
-preventiva dos dados atuais. A restauração recusa uma base de versão mais nova do que o app instalado.
+preventiva dos dados atuais. Um backup de versão anterior do app é atualizado na restauração. A restauração recusa uma base de versão mais nova do que o app instalado.
 
 Pela linha de comando:
 
@@ -142,6 +158,6 @@ O resto — testes, arquitetura e build — está em [Desenvolvimento](../desenv
 
 ## Desinstalar
 
-1. Encerre o app pelo menu lateral.
+1. Encerre o app pelo menu **Casa**.
 2. Apague a pasta de dados (`%LOCALAPPDATA%\FinancasPessoais` ou `~/Library/Application Support/Tabimoney`).
 3. Apague o executável e, se quiser, as chaves do Meu Pluggy e da brapi no cofre do sistema.

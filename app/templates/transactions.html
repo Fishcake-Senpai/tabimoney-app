@@ -1,45 +1,72 @@
 {% extends "base.html" %}
-{% from "_ui.html" import icon, gastos_tabs, modal %}
+{% from "_ui.html" import page_tools, icon, gastos_tabs, modal %}
 {% from "_transactions.html" import tx_rows, tx_drawer with context %}
 {% block title %}Lançamentos{% endblock %}
 {% block content %}
 <div class="page-head">
   <div><h1>Gastos</h1></div>
   <div class="actions">
-    <button class="btn btn-primary btn-sm" type="button" data-dialog="novo-tx">{{ icon("plus", "i-sm") }}Novo lançamento</button>
-    <a class="btn btn-ghost btn-sm" href="/csv/lancamentos.csv{% if show_ignored %}?ignorados=1{% endif %}">{{ icon("download", "i-sm") }}Exportar CSV</a>
+    <a class="btn btn-ghost btn-sm" href="{{ list_url("/csv/lancamentos.csv") }}">{{ icon("download", "i-sm") }}Exportar CSV</a>
     {% if show_ignored %}
-    <a class="btn btn-ghost btn-sm" href="/contas/lancamentos">Ocultar ignorados</a>
+    <a class="btn btn-ghost btn-sm" href="{{ list_url(ignorados="") }}">Ocultar ignorados</a>
     {% else %}
-    <a class="btn btn-ghost btn-sm" href="/contas/lancamentos?ignorados=1">{{ icon("eye-off", "i-sm") }}Mostrar ignorados</a>
+    <a class="btn btn-ghost btn-sm" href="{{ list_url(ignorados="1") }}">{{ icon("eye-off", "i-sm") }}Mostrar ignorados</a>
     {% endif %}
   </div>
+  {{ page_tools() }}
 </div>
 {{ gastos_tabs("lancamentos") }}
 
-{% if not transactions %}
+{% if not has_transactions %}
 <div class="card empty">
   <h2>Nenhum lançamento</h2>
   <p>Importe o extrato da conta e a fatura do cartão, conecte o Open Finance ou registre um lançamento à mão.</p>
   <div class="actions">
-    <button class="btn btn-primary" type="button" data-dialog="novo-tx">Novo lançamento</button>
+    <button class="btn btn-primary" type="button" data-dialog="dlg-novo-tx">Novo lançamento</button>
     <a class="btn btn-ghost" href="/importar">Importar</a>
   </div>
 </div>
 {% else %}
+{% set more = [filters.de, filters.ate, filters.minimo, filters.maximo]|select|list %}
+<form method="get" action="/contas/lancamentos" class="tx-filters" id="tx-filters" role="search">
+  {% if show_ignored %}<input type="hidden" name="ignorados" value="1">{% endif %}
+  <div class="toolbar">
+    <div class="tx-search"><label class="search">{{ icon("search") }}<input type="search" name="busca" value="{{ filters.busca }}" maxlength="120" placeholder="Nome, valor ou nota" aria-label="Buscar lançamentos"></label>
+    <button class="btn btn-sm" type="submit">Buscar</button></div>
+    <select class="pill" name="categoria" aria-label="Categoria">
+      <option value="">Todas as categorias</option>
+      {% for c in categories %}<option{% if c == filters.categoria %} selected{% endif %}>{{ c }}</option>{% endfor %}
+    </select>
+    <select class="pill" name="conta" aria-label="Conta">
+      <option value="">Todas as contas</option>
+      {% for a in accounts %}<option{% if a == filters.conta %} selected{% endif %}>{{ a }}</option>{% endfor %}
+    </select>
+  </div>
+  <details class="tx-more"{% if more %} open{% endif %}>
+    <summary>{{ icon("sliders-horizontal", "i-sm") }}Período e valor</summary>
+    <div class="tx-more-fields">
+      <label class="field">De<input type="date" name="de" value="{{ filters.de }}"></label>
+      <label class="field">Até<input type="date" name="ate" value="{{ filters.ate }}"></label>
+      <label class="field">Valor mínimo (R$)<input type="text" name="minimo" value="{{ filters.minimo }}" inputmode="decimal" placeholder="0,00"></label>
+      <label class="field">Valor máximo (R$)<input type="text" name="maximo" value="{{ filters.maximo }}" inputmode="decimal" placeholder="0,00"></label>
+      <button class="btn btn-sm" type="submit">Filtrar</button>
+    </div>
+  </details>
+</form>
+
+<div id="tx-results">
 <div class="toolbar list-toolbar">
-  <label class="search">{{ icon("search") }}<input type="search" placeholder="Buscar" data-filter="tx" aria-label="Buscar lançamentos"></label>
-  <select class="pill" data-filter-for="tx" aria-label="Categoria">
-    <option value="">Todas as categorias</option>
-    {% for c in transactions|map(attribute="category")|reject("none")|unique|sort %}<option>{{ c }}</option>{% endfor %}
-  </select>
-  <label class="check"><input type="checkbox" data-tx-select-all> <span>Selecionar visíveis</span></label>
-  <span class="card-note" data-count-for="tx">{{ transactions|length|plural("lançamento", "lançamentos") }}</span>
+  {% if transactions %}<label class="check"><input type="checkbox" data-tx-select-all> <span>Selecionar visíveis</span></label>{% endif %}
+  <span class="card-note" data-count-for="tx">{{ total|number }} {{ "lançamento" if total == 1 else "lançamentos" }}{% if total > transactions|length %} · mostrando os {{ transactions|length }} mais recentes{% endif %}</span>
+  {% if active_filters %}<a class="link" href="/contas/lancamentos{% if show_ignored %}?ignorados=1{% endif %}">Limpar filtros</a>{% endif %}
 </div>
+{% if not transactions %}
+<div class="card empty"><h2>Nenhum lançamento encontrado</h2><p>Tente outro nome, valor ou período.</p></div>
+{% else %}
 
 <form method="post" action="/contas/lancamentos/lote" id="tx-batch-form">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-  <input type="hidden" name="back" value="/contas/lancamentos{% if show_ignored %}?ignorados=1{% endif %}">
+  <input type="hidden" name="back" value="{{ list_url() }}">
   <div class="batch-bar" id="tx-batch-bar" hidden>
     <span class="batch-count" data-batch-count>0 selecionados</span>
     <select name="category" class="pill" aria-label="Categoria em lote">
@@ -56,11 +83,13 @@
     <div class="rows" id="tx" data-rows>
       {{ tx_rows(transactions, selectable=True, attachments_by_tx=attachments_by_tx) }}
     </div>
-    {% if total > transactions|length %}<div class="card-foot"><a class="link" href="/contas/lancamentos?todos=1{% if show_ignored %}&ignorados=1{% endif %}">Ver os mais antigos ({{ total - transactions|length }}) {{ icon("chevron-down") }}</a></div>{% endif %}
+    {% if total > transactions|length %}<div class="card-foot"><a class="link" href="{{ list_url(todos="1") }}">Ver os mais antigos ({{ total - transactions|length }}) {{ icon("chevron-down") }}</a></div>{% endif %}
   </section>
 </form>
+{% endif %}
+</div>
 
-{{ tx_drawer(category_groups, '/contas/lancamentos') }}
+{{ tx_drawer(category_groups, list_url()) }}
 {% endif %}
 
 {% call modal("novo-tx", "Novo lançamento") %}

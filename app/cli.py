@@ -215,6 +215,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--id", type=int, nargs="+", required=True)
     p.add_argument("--ignorado", choices=["sim", "nao"])
     p.add_argument("--fora-do-resultado", choices=["sim", "nao"])
+    p = cmd(g, "ligar-reembolso", lambda a: op.gastos_ligar_reembolso(a.reembolso, a.compra, autor=a.autor),
+            help="liga uma entrada à compra que ela devolve: só a diferença conta como gasto")
+    p.add_argument("--reembolso", type=int, required=True)
+    p.add_argument("--compra", type=int, required=True)
+    p.add_argument("--autor", default="agente")
+    p = cmd(g, "desligar-reembolso", lambda a: op.gastos_desligar_reembolso(a.reembolso, a.compra),
+            help="desfaz a ligação entre reembolso e compra")
+    p.add_argument("--reembolso", type=int, required=True)
+    p.add_argument("--compra", type=int, required=True)
     p = cmd(g, "exportar-csv", lambda a: op.gastos_exportar_csv(
         a.arquivo, a.categoria, a.busca, a.incluir_ignorados, member=_MEMBER),
         help="exporta lançamentos em CSV")
@@ -237,8 +246,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--mes")
     p = cmd(g, "salvar", lambda a: op.contas_fixas_salvar(
         a.descricao, a.valor, a.frequencia, a.tipo, a.conta, a.categoria, a.dia, a.inicio, a.fim,
-        not a.sem_dia_util, a.padrao, a.id, member=_MEMBER, autor=a.autor),
+        not a.sem_dia_util, a.padrao, a.id, member=_MEMBER, autor=a.autor, valor_variavel=a.valor_variavel),
         help="cria ou atualiza uma conta fixa")
+    p.add_argument("--valor-variavel", action=argparse.BooleanOptionalAction, default=None,
+                   help="conta que muda de valor (luz, água): a baixa casa pela descrição")
     p.add_argument("--descricao", required=True)
     p.add_argument("--valor", required=True)
     p.add_argument("--frequencia", choices=["weekly", "biweekly", "monthly", "quarterly", "yearly"], default="monthly")

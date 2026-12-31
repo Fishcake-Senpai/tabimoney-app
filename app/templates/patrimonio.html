@@ -1,15 +1,16 @@
 {% extends "base.html" %}
-{% from "_ui.html" import icon, stat, badge, chip, modal, empty %}
-{% block title %}Patrimônio{% endblock %}
+{% from "_ui.html" import page_tools, icon, stat, badge, chip, modal, empty %}
+{% block title %}Bens{% endblock %}
 {% block content %}
 <div class="page-head">
   <div>
-    <h1>Patrimônio</h1>
+    <h1>Bens</h1>
     <div class="sub">Imóveis, veículos e bens físicos integrados ao seu patrimônio líquido · avaliações e KPIs pela IA</div>
   </div>
   <div class="actions">
-    <button class="btn btn-primary" type="button" data-dialog="dlg-novo-bem">{{ icon("plus") }}Novo bem</button>
+    <button class="btn" type="button" data-dialog="dlg-novo-bem">{{ icon("plus") }}Novo bem</button>
   </div>
+  {{ page_tools() }}
 </div>
 
 <section class="stats">
@@ -100,8 +101,8 @@
       <div class="kpi">
         <div class="kpi-label">Preço / m²</div>
         <div class="kpi-value money">
-          {% if kpis.get("preco_m2_construido") %}R$ {{ "%.0f"|format(kpis.get("preco_m2_construido"))|replace(".", ",") }}/m²
-          {% elif d.get("area_construida_m2") %}R$ {{ "%.0f"|format((selected.effective_value_cents / 100) / (d.get("area_construida_m2")|float)) }}/m²
+          {% if kpis.get("preco_m2_construido") %}R$ {{ kpis.get("preco_m2_construido")|number }}
+          {% elif d.get("area_construida_m2") %}R$ {{ ((selected.effective_value_cents / 100) / (d.get("area_construida_m2")|float))|number }}
           {% else %}—{% endif %}
         </div>
         <div class="kpi-sub">
@@ -139,7 +140,7 @@
 
     {% if kpis %}
     <div class="chips pat-chips">
-      {% if kpis.get("custo_carregamento_anual") %}{{ chip("Carregamento: R$ " ~ ("%.0f"|format(kpis.get("custo_carregamento_anual"))) ~ "/ano") }}{% endif %}
+      {% if kpis.get("custo_carregamento_anual") %}{{ chip("Carregamento: R$ " ~ kpis.get("custo_carregamento_anual")|number ~ "/ano") }}{% endif %}
       {% if kpis.get("spread_vs_cdi_liquido") is not none %}{{ chip("vs CDI líq.: " ~ (kpis.get("spread_vs_cdi_liquido")|pct(1)), "up" if kpis.get("spread_vs_cdi_liquido") >= 0 else "down") }}{% endif %}
       {% if kpis.get("valorizacao_real_anual") is not none %}{{ chip("Valorização real: " ~ (kpis.get("valorizacao_real_anual")|pct(1)) ~ "/ano") }}{% endif %}
       {% if kpis.get("concentracao_patrimonio") is not none %}{{ chip("Peso no patrimônio: " ~ (kpis.get("concentracao_patrimonio")|pct(1, False))) }}{% endif %}
@@ -204,10 +205,10 @@
               <td>{% if c.url %}<a href="{{ c.url }}" target="_blank" rel="noreferrer">{{ c.fonte or "Fonte" }}</a>{% else %}{{ c.fonte or "Fonte" }}{% endif %}{% if c.observacao %}<br><small class="muted">{{ c.observacao }}</small>{% endif %}</td>
               <td class="num money">{{ ((c.preco or 0) * 100)|int|brl_whole }}</td>
               {% if selected.asset_type != "veiculo" %}
-              <td class="num">{{ c.area_m2 or c.area_construida_m2 or "—" }} m²</td>
-              <td class="num">{{ "%.2f"|format(c.f_oferta) if c.f_oferta else "—" }}</td>
-              <td class="num">{{ "%.2f"|format(c.f_total) if c.f_total else "—" }}</td>
-              <td class="num money">{% if c.pu_homogeneizado %}R$ {{ "%.0f"|format(c.pu_homogeneizado) }}{% else %}—{% endif %}</td>
+              <td class="num">{% set area = c.area_m2 or c.area_construida_m2 %}{% if area %}{{ area|float|number(0 if area|float == area|int else 1) }} m²{% else %}—{% endif %}</td>
+              <td class="num">{{ c.f_oferta|number(2) if c.f_oferta else "—" }}</td>
+              <td class="num">{{ c.f_total|number(2) if c.f_total else "—" }}</td>
+              <td class="num money">{% if c.pu_homogeneizado %}R$ {{ c.pu_homogeneizado|number }}{% else %}—{% endif %}</td>
               <td>{% if c.descartado %}{{ badge("muted", "Outlier") }}{% else %}{{ badge("ok", "Válido") }}{% endif %}</td>
               {% else %}
               <td>{{ c.mes_referencia or "—" }}</td>
@@ -230,7 +231,7 @@
             {% for v in selected.valuations %}
             <tr>
               <td>{{ v.evaluated_at|date_br }}</td>
-              <td>{{ v.source|upper }}</td>
+              <td>{{ {"ia": "IA", "manual": "Você", "demo": "Exemplo"}.get(v.source|lower, v.source) }}</td>
               <td class="num money">{{ v.value_cents|brl_whole }}</td>
               <td>{{ v.confidence_label or "—" }}</td>
             </tr>

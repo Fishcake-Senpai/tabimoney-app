@@ -4,4 +4,4 @@ A versão segue o Versionamento Semântico (https://semver.org/lang/pt-BR/) e ca
 CHANGELOG.md. Como lançar uma versão: docs/versionamento.md.
 """
 
-__version__ = "0.23.2"
+__version__ = "0.24.0"

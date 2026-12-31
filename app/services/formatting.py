@@ -76,6 +76,11 @@ def _br_number(value: Decimal | float, places: int) -> str:
     return rendered.replace(",", "_").replace(".", ",").replace("_", ".")
 
 
+def number(value: float | None, places: int = 0) -> str:
+    """Número sem unidade no formato brasileiro: 10780 → '10.780'; 0.9 com duas casas → '0,90'."""
+    return "—" if value is None else _br_number(float(value), places)
+
+
 def brl_signed(cents: int | None) -> str:
     if cents is None:
         return "—"

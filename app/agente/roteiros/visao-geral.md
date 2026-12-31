@@ -35,7 +35,8 @@ investidor (`perfil_investidor`); sem ele, pergunte o horizonte e o objetivo ao 
 
 ## Mapa das ferramentas
 
-- `status`: versão, se é a demonstração, titulares e quando cada fonte foi atualizada. Bom primeiro passo.
+- `status`: versão, se é a demonstração, titulares e quando cada fonte foi atualizada. Bom primeiro passo. Se
+  `avisos_conexao` vier com itens, diga à pessoa quais bancos estão parados e o que fazer: os dados deles estão velhos.
 - `atualizar_dados`: backup + Open Finance + cotações/CDI + balanços da CVM. Pode levar minutos; se não terminar
   na hora, devolve `tarefa_id` para acompanhar com `tarefa_status`.
 - `titulares`: quem é quem na gestão a dois. Com mais de um titular, o parâmetro `titular` (nome) restringe
@@ -68,12 +69,12 @@ relatório está em `tabimoney://docs/modelo-relatorio-trimestral`, e os exemplo
 
 ## Onde o usuário vê o resultado
 
-- **Investimentos › Ações e FIIs**: fundamentos e avisos (os avisos também no sino, em Pendências).
+- **Investimentos › Ativos**: fundamentos e avisos (os avisos também em Revisar › Pendências).
 - **Página de cada ativo**: a tese de longo prazo, o acompanhamento mais recente e o histórico.
-- **Sugestões**: recomendações do orçamento, mudanças sugeridas na carteira e carteiras-modelo.
+- **Revisar › Sugestões da IA**: recomendações do orçamento, mudanças sugeridas na carteira e carteiras-modelo.
 - **Análises**: todos os relatórios.
 - **Investimentos › Metas**: balanço, plano de aporte e o horizonte do investidor.
-- **Imposto de renda**: estimativa do ano, ações e fundos (DARFs), deduções e o passo a passo da declaração.
+- **Impostos**: estimativa do ano, ações e fundos (DARFs), deduções e o passo a passo da declaração.
 - **Gastos**: resumo do mês, lançamentos e orçamento. Regras e categorias ficam em **Configurações**.
 
 Ao terminar, diga ao usuário onde olhar.

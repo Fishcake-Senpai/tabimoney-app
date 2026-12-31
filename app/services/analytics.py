@@ -24,7 +24,7 @@ from typing import Any
 from app import db
 from app.db import rows
 from app.services.categories import HOUSEHOLD_TRANSFER, INCOME_CATEGORIES, INTERNAL_CATEGORIES, OWN_TRANSFER
-from app.services.spending import apply_overrides
+from app.services.spending import apply_overrides, net_cents
 
 TRADE_IN = {"BUY", "TRANSFER_IN"}
 TRADE_OUT = {"SELL", "TRANSFER_OUT"}
@@ -1169,6 +1169,8 @@ def cash_transactions(limit: int | None = None, member: int | None = None,
     """
     cache_key = ("cash_transactions", bool(include_ignored), date.today().isoformat())
 
+    from app.services import refunds  # usa este módulo para achar os candidatos a reembolso
+
     def _load() -> list[dict[str, Any]]:
         ignored_filter = "" if include_ignored else " AND COALESCE(t.is_ignored, 0) = 0"
         data = [
@@ -1187,14 +1189,14 @@ def cash_transactions(limit: int | None = None, member: int | None = None,
         by_account: dict[str, dict[str, list[dict[str, Any]]]] = defaultdict(lambda: defaultdict(list))
         for r in data:
             by_account[r["account_name"]][r["provider"]].append(r)
-        dropped: set[int] = set()
+        dropped: dict[int, int] = {}  # descartado → o que ficou no lugar
         for providers in by_account.values():
             if len(providers) < 2:
                 continue
             primary = "pluggy" if "pluggy" in providers else max(providers, key=lambda p: len(providers[p]))
-            free: dict[int, list[date]] = defaultdict(list)
+            free: dict[int, list[tuple[date, int]]] = defaultdict(list)
             for r in providers[primary]:
-                free[int(r["amount_cents"])].append(date.fromisoformat(r["transaction_date"]))
+                free[int(r["amount_cents"])].append((date.fromisoformat(r["transaction_date"]), int(r["id"])))
             for provider, items in providers.items():
                 if provider == primary or provider == "manual":
                     continue
@@ -1203,12 +1205,12 @@ def cash_transactions(limit: int | None = None, member: int | None = None,
                     if not candidates:
                         continue
                     day = date.fromisoformat(r["transaction_date"])
-                    best = min(range(len(candidates)), key=lambda i: abs((candidates[i] - day).days))
-                    if abs((candidates[best] - day).days) <= MATCH_WINDOW_DAYS:
-                        candidates.pop(best)
-                        dropped.add(int(r["id"]))
+                    best = min(range(len(candidates)), key=lambda i: abs((candidates[i][0] - day).days))
+                    if abs((candidates[best][0] - day).days) <= MATCH_WINDOW_DAYS:
+                        dropped[int(r["id"])] = candidates.pop(best)[1]
         output = [r for r in data if int(r["id"]) not in dropped]
         apply_overrides(output)
+        refunds.annotate(output, dropped)
         match_transfers(output)
         att_counts = {
             int(r["transaction_id"]): int(r["n"])
@@ -1225,6 +1227,7 @@ def cash_transactions(limit: int | None = None, member: int | None = None,
             t["effective_exclude_from_pnl"] = bool(
                 t["exclude_from_pnl"] or _norm_cat(t.get("category") or "") in excluded_cats
             )
+            t["can_refund"] = refunds.can_link(t)
             t["attachment_count"] = att_counts.get(int(t["id"]), 0)
         return output
 
@@ -1252,10 +1255,11 @@ def match_transfers(transactions: list[dict[str, Any]]) -> int:
     - conta → cartão em até 5 dias, se algum dos lados já é pagamento de fatura.
     Os dois lados passam a ser internos (não são receita nem despesa) e ganham `transfer_with`, a conta do outro lado.
     Sem par, a transferência própria continua interna: veio de uma conta que não está conectada.
+    Compra e reembolso já ligados não entram: o usuário disse o que são.
     """
     incoming: dict[int, list[dict[str, Any]]] = defaultdict(list)
     for t in transactions:
-        if t["amount_cents"] > 0:
+        if t["amount_cents"] > 0 and not t.get("refund_of"):
             incoming[int(t["amount_cents"])].append(t)
     outgoing = sorted(
         (t for t in transactions if t["amount_cents"] < 0 and t["account_type"] == "BANK"),
@@ -1265,7 +1269,7 @@ def match_transfers(transactions: list[dict[str, Any]]) -> int:
     for out in outgoing:
         out_day = date.fromisoformat(out["transaction_date"])
         best: tuple[int, dict[str, Any], str] | None = None
-        if out.get("category_source") == "manual":
+        if out.get("category_source") == "manual" or out.get("refunds"):
             continue
         for candidate in incoming.get(-int(out["amount_cents"]), []):
             if (candidate.get("transfer_with") or candidate["account_name"] == out["account_name"]
@@ -1330,7 +1334,7 @@ def cash_flow(transactions: list[dict[str, Any]], months: int | None = 12) -> li
         if kind is None:
             continue
         month = t["transaction_date"][:7]
-        amount = int(t["amount_cents"])
+        amount = net_cents(t)
         if kind == "in":
             by_month[month]["in"] += amount
         else:
@@ -1343,7 +1347,7 @@ def spending_by_category(transactions: list[dict[str, Any]], since: str) -> list
     for t in transactions:
         if t["transaction_date"] < since or _flow_kind(t) not in {"out", "refund"}:
             continue
-        totals[t["category"] or "Outros"] -= int(t["amount_cents"])
+        totals[t["category"] or "Outros"] -= net_cents(t)
     totals = {k: v for k, v in totals.items() if v > 0}
     total = sum(totals.values())
     return [

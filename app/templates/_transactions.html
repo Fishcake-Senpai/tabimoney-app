@@ -20,12 +20,13 @@
               data-orig="{{ t.original_amount_cents|foreign_money(t.original_currency) if t.original_currency else '' }}"
               data-pending="{{ '1' if t.status == 'PENDING' }}" data-transfer="{{ t.transfer_with or '' }}"
               data-note="{{ t.note or '' }}" data-ignored="{{ '1' if t.is_ignored else '' }}" data-exclude-pnl="{{ '1' if t.exclude_from_pnl else '' }}"
+              data-refund="{{ ('in' if t.amount_cents > 0 else 'out') if t.can_refund or t.refunds or t.refund_of else '' }}" data-refund-text="{{ t|refund_summary }}"
               data-is-manual="{{ '1' if t.source == 'manual' else '' }}"
               data-attachments='{{ att_map.get(t.id, [])|tojson }}'>
         {{ cat_icon(t.category) }}
-        <span class="row-main"><span class="row-title">{{ t.description|tx_title }}{% if t.recurring_id %} <span class="badge badge-ok">Fixa</span>{% endif %}{% if t.is_ignored %} <span class="badge badge-warn">Ignorado</span>{% elif t.exclude_from_pnl or t.effective_exclude_from_pnl %} <span class="badge badge-warn">Fora do resultado</span>{% endif %}{% if t.attachment_count %} <span class="tx-att-badge" title="{{ t.attachment_count|plural('comprovante', 'comprovantes') }}">{{ icon("receipt", "i-sm") }}{{ t.attachment_count }}</span>{% endif %}</span>
+        <span class="row-main"><span class="row-title">{{ t.description|tx_title }}{% if t.recurring_id %} <span class="badge badge-ok">Fixa</span>{% endif %}{% if t.is_ignored %} <span class="badge badge-warn">Ignorado</span>{% elif t.exclude_from_pnl or t.effective_exclude_from_pnl %} <span class="badge badge-warn">Fora do resultado</span>{% endif %}{% if t.refund_of or t.refunds %} <span class="badge badge-ok">{{ 'Reembolso' if t.refund_of else 'Reembolsada' }}</span>{% endif %}{% if t.attachment_count %} <span class="tx-att-badge" title="{{ t.attachment_count|plural('comprovante', 'comprovantes') }}">{{ icon("receipt", "i-sm") }}{{ t.attachment_count }}</span>{% endif %}</span>
           <span class="row-sub">{{ t.category or "Sem categoria" }}{% if t.category_source == 'regra' %} · regra{% endif %} · {{ t.account_name }}{% if t.transfer_with %} · ↔ {{ t.transfer_with }}{% endif %}{% if t.note %} · {{ t.note[:50] }}{% endif %}</span></span>
-        <span class="row-end"><b class="money {{ 'up' if t.amount_cents > 0 }}">{{ t.amount_cents|brl_signed }}</b>{% if t.original_currency %}<small>{{ t.original_amount_cents|foreign_money(t.original_currency) }}</small>{% elif t.status == 'PENDING' %}<small>fatura aberta</small>{% endif %}</span>
+        <span class="row-end"><b class="money {{ 'up' if t.amount_cents > 0 }}">{{ t.amount_cents|brl_signed }}</b>{% if t.refunds %}<small>gasto real {{ (-t.net_cents)|brl }}</small>{% elif t.original_currency %}<small>{{ t.original_amount_cents|foreign_money(t.original_currency) }}</small>{% elif t.status == 'PENDING' %}<small>fatura aberta</small>{% endif %}</span>
       </button>
     </div>
     {% endfor %}
@@ -71,6 +72,12 @@
   <label class="check"><input type="checkbox" name="is_ignored" data-tx-ignored> <span>Ignorar lançamento <small class="muted">(some de saldos e relatórios)</small></span></label>
   <div class="modal-actions"><a class="btn btn-ghost" data-tx-category-link href="/contas">Ver a categoria</a><button class="btn btn-primary" type="submit">Salvar</button></div>
 </form>
+
+<div class="drawer-section" data-tx-refund-section data-back="{{ tx_back }}">
+  <h4>Reembolso</h4>
+  <p class="muted" data-tx-refund-text></p>
+  <a class="btn btn-sm modal-gap" data-tx-refund-link href="/contas/lancamentos">{{ icon("hand-coins", "i-sm") }}<span data-tx-refund-label></span></a>
+</div>
 
 <div class="drawer-section" data-tx-att-section>
   <h4>Comprovantes</h4>
