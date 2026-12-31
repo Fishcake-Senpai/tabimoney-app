@@ -998,6 +998,24 @@
     }
   }
 
+  /* Lançamentos: a busca roda no servidor, sobre o histórico inteiro (a política de segurança da página não deixa o
+     script fazer pedidos). Texto e valor vão com Enter ou Buscar; escolher categoria, conta ou data já filtra. */
+  function txFilters() {
+    const form = document.getElementById("tx-filters");
+    if (!form) return;
+    form.addEventListener("submit", () => {
+      form.querySelectorAll("[name]").forEach((field) => { field.disabled = !field.value.trim(); }); // endereço limpo
+    });
+    // voltar no navegador pode trazer a tela como ela ficou ao enviar
+    window.addEventListener("pageshow", () => form.querySelectorAll("[name]").forEach((field) => { field.disabled = false; }));
+    form.querySelectorAll("select").forEach((field) => field.addEventListener("change", () => form.requestSubmit()));
+    // a data dispara change a cada parte digitada: só filtra ao sair do campo
+    form.querySelectorAll("input[type=date]").forEach((field) => {
+      const before = field.value;
+      field.addEventListener("blur", () => { if (field.value !== before && !field.validity.badInput) form.requestSubmit(); });
+    });
+  }
+
   function txBatchSelection() {
     const form = document.getElementById("tx-batch-form");
     const bar = document.getElementById("tx-batch-bar");
@@ -1159,6 +1177,7 @@
     toasts();
     columnToggles();
     txDrawer();
+    txFilters();
     txBatchSelection();
     document.querySelectorAll("[data-chart]").forEach((node) => {
       const fn = charts[node.dataset.chart];

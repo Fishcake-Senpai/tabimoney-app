@@ -383,7 +383,7 @@ def _budget_payload(transactions: list[dict[str, Any]]) -> dict[str, Any]:
         "mes": st["month"], "dia": st["day"], "dias_no_mes": st["days_in_month"], "dias_restantes": st["days_left"],
         "limite_total": _money(st["total_limit"]), "gasto_nas_metas": _money(st["total_spent"]),
         "gasto_total_do_mes": _money(st["all_spent"]), "cabe_por_dia": _money(st["per_day"]),
-        "metas_em_risco": st["at_risk"], "cobertura_das_metas": st["coverage"],
+        "metas_em_risco": st["at_risk"], "metas_perto_do_limite": st["near_limit"], "cobertura_das_metas": st["coverage"],
         "metas": [{
             "nome": i["name"], "categorias": i["categories"], "limite": _money(i["limit"]), "gasto_no_mes": _money(i["spent"]),
             "uso_pct": i["pct"], "projecao_mes": _money(i["projected"]), "projecao_pct": i["projected_pct"],
@@ -844,7 +844,7 @@ def contas_fixas_listar(mes: str | None = None, member: int | None = None) -> di
             {
                 "id": r["id"], "descricao": r["description"], "conta": r["account_name"], "categoria": r["category"],
                 "valor": _money(r["amount_cents"]), "frequencia": r["frequency"], "dia": r["day_of_month"],
-                "dia_util": r["adjust_business_day"], "inicio": r["start_date"], "fim": r["end_date"],
+                "dia_util": r["adjust_business_day"], "valor_variavel": r["variable_amount"], "inicio": r["start_date"], "fim": r["end_date"],
             }
             for r in recurring.list_recurring(member=member)
         ],
@@ -866,6 +866,7 @@ def contas_fixas_salvar(
     conta_fixa_id: int | None = None,
     member: int | None = None,
     autor: str = "agente",
+    valor_variavel: bool | None = None,
 ) -> dict[str, Any]:
     cents = parse_amount(_amount_text(valor), "o valor")
     signed = -abs(cents) if tipo == "saida" else abs(cents)
@@ -881,6 +882,7 @@ def contas_fixas_salvar(
         adjust_business_day=dia_util,
         match_pattern=padrao,
         recurring_id=conta_fixa_id,
+        variable_amount=valor_variavel,
         member=member,
         author=autor,
     )

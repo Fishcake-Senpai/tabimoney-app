@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "_ui.html" import page_tools, marca, icon, chip, badge, progress, gastos_tabs, modal, hint %}
 {% block title %}Orçamento{% endblock %}
-{% set state_badge = {"ok": ("ok", "No ritmo"), "risco": ("warn", "Em risco"), "estourou": ("err", "Estourou")} %}
+{% set state_badge = {"ok": ("ok", "No ritmo"), "risco": ("warn", "Em risco"), "perto": ("neutral", "Perto"), "estourou": ("err", "Estourou")} %}
 {% set action_label = {"criar": "Criar meta", "ajustar": "Ajustar meta", "manter": "Manter", "remover": "Remover meta", "economizar": "Economizar"} %}
 {% set action_icon = {"criar": "plus", "ajustar": "sliders-horizontal", "manter": "check", "remover": "trash-2", "economizar": "piggy-bank"} %}
 
@@ -18,7 +18,7 @@
   <fieldset class="checks-box"><legend>Categorias</legend>
     <div class="checks">{% for c in spend_categories %}<label class="check"><input type="checkbox" name="categories" value="{{ c }}" {% if b and c in b.categories %}checked{% endif %}> {{ c }}</label>{% endfor %}</div>
   </fieldset>
-  <p class="modal-note">Cada categoria entra em uma meta só. O aviso dispara no percentual acima ou quando o ritmo do mês aponta estouro.</p>
+  <p class="modal-note">Cada categoria entra em uma meta só. Ao chegar no percentual acima, a meta fica perto do limite. Ela só fica em risco quando a projeção do mês passa do limite; gasto fixo e parcela contam uma vez.</p>
   <div class="modal-actions"><button class="btn btn-primary" type="submit">{{ "Salvar" if b else "Criar meta" }}</button></div>
 </form>
 {%- endmacro %}
@@ -40,6 +40,7 @@
       {% if budget.total_spent > budget.total_limit %}{{ chip("Passou " ~ (budget.total_spent - budget.total_limit)|brl_whole, "down") }}
       {% elif budget.per_day is not none %}<span>Cabe <b class="strong money">{{ budget.per_day|brl_whole }}</b> por dia</span>{% endif %}
       {% if budget.at_risk %}{{ chip(budget.at_risk|plural("em risco", "em risco"), "warn", "triangle-alert") }}{% endif %}
+      {% if budget.near_limit %}{{ chip(budget.near_limit|string ~ " perto do limite") }}{% endif %}
       {% if budget.coverage is not none and budget.coverage < 0.9 %}<span>· as metas cobrem {{ budget.coverage|pct(0, False) }} do que você gastou</span>{% endif %}
     </div>
   </div>

@@ -18,9 +18,22 @@ base (sempre por migração automática) e o contrato da CLI.
 - **Menu Casa**, no pé do menu lateral: titular, sincronizar, configurações, atualizações e encerrar. A barra do topo saiu.
 - **Menos abas**: em Gastos, **Planejamento** junta orçamento e contas fixas; em Investimentos, **Ativos** junta ações e FIIs, renda fixa e previdência.
 
+- **Lançamentos**: filtros por conta, período e valor, que também valem para o CSV. O botão **Novo lançamento** saiu do cabeçalho; ele está em **Adicionar**.
+- **Orçamento**: situação nova **Perto do limite**, para a meta que chegou ao percentual de aviso mas deve fechar o mês dentro do limite. **Em risco** fica só para quando a projeção passa do limite.
+- **Contas fixas**: botão **Editar**, campo de nota e opção **O valor varia todo mês** (luz, água), também no MCP (`valor_variavel`) e na CLI (`--valor-variavel`).
+- **Revisar**: mostra contas fixas atrasadas e metas perto do limite, e o número no menu soma tudo o que está na lista.
+- **Ativos**: posições encerradas ficam em uma lista à parte, com o resultado da venda.
+
 ### Corrigido
 - Os botões **Novo lançamento** e **Nova conta fixa** não abriam o formulário.
 - Valores longos apareciam cortados com reticências nos cards do celular.
+- **Projeção do orçamento**: aluguel, assinatura, parcela e conta fixa eram multiplicados pelo ritmo do mês e viravam alarme falso. Agora contam uma vez, e o fixo que ainda não caiu entra pelo valor de sempre.
+- **Busca em Lançamentos**: só olhava os 150 lançamentos carregados. Agora procura no histórico inteiro, por nome, categoria, conta, nota ou valor, sem diferenciar acentos.
+- **Contas fixas de valor variável** ficavam atrasadas mesmo pagas, porque a baixa exigia diferença de até 5%.
+- **Bens**: preço por m², áreas e fatores apareciam fora do formato brasileiro ou cortados.
+- **Ativos › Por classe**: o percentual era sobre o patrimônio inteiro, não sobre ações, FIIs e ETFs.
+- **Gastos no celular**: receitas, despesas e sobra quebravam em duas linhas e encostavam na barra.
+- **Demonstração**: as contas fixas de exemplo não batiam com o extrato e apareciam atrasadas.
 
 ## [0.23.2] - 2026-12-29
 

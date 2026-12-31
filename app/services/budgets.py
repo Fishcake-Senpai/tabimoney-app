@@ -4,14 +4,16 @@ Uma meta agrupa uma ou mais categorias de gasto com um limite mensal. Cada categ
 uma meta, para o total não contar o mesmo gasto duas vezes; `["*"]` é a meta de gasto total do mês.
 O gasto segue a mesma regra da tela Gastos: saídas menos estornos, sem movimentos internos.
 
-No mês corrente, a projeção é o ritmo até hoje levado ao mês inteiro. Isso avisa cedo quando uma meta
-vai estourar, antes de estourar de fato.
+No mês corrente, a projeção separa o gasto fixo do variável. O fixo (aluguel, assinatura, parcela, conta fixa)
+conta uma vez, e o que costuma vir e ainda não caiu entra pelo valor de sempre; só o variável segue o ritmo até
+hoje. Isso avisa cedo quando uma meta vai estourar, sem alarme falso no dia em que o aluguel é pago.
 """
 from __future__ import annotations
 
 import calendar
 import json
 import math
+from collections import defaultdict
 from datetime import date, timedelta
 from typing import Any
 
@@ -35,6 +37,10 @@ SUGGESTED_GROUPS = [
     ("Educação", ["Educação"]),
     ("Pix e outros", ["Pix e transferências", "Outros"]),
 ]
+
+
+# estourou: passou do limite; risco: a projeção passa; perto: chegou ao % de aviso, mas a projeção cabe
+STATE_ORDER = {"estourou": 0, "risco": 1, "perto": 2, "ok": 3}
 
 
 class BudgetError(ValueError):
@@ -116,6 +122,26 @@ def _spent(table: dict[str, dict[str, int]], categories: list[str], month: str) 
     return sum(table.get(c, {}).get(month, 0) for c in categories)
 
 
+def _fixed_by_category(transactions: list[dict[str, Any]], closed: list[str], current: str) -> tuple[dict[str, int], dict[str, int]]:
+    """Por categoria: o gasto fixo que já caiu no mês e o que costuma cair e ainda falta (contas dos 3 meses anteriores)."""
+    spend = [t for t in transactions if t["amount_cents"] < 0 and spending._spend_kind(t)]
+    usual = spending.stable_charges(spend, closed[-3:])
+    paid: dict[str, int] = defaultdict(int)
+    seen: set[str] = set()
+    for t in spend:
+        if t["transaction_date"][:7] != current:
+            continue
+        key = spending.normalize(spending.merchant(t["description"]))
+        if key in usual or t.get("recurring_id") or spending.parcela(t["description"]):
+            seen.add(key)
+            paid[t["category"] or "Outros"] -= int(t["amount_cents"])
+    missing: dict[str, int] = defaultdict(int)
+    for key, charge in usual.items():
+        if key not in seen:
+            missing[charge["category"]] += charge["monthly"]
+    return paid, missing
+
+
 def status(transactions: list[dict[str, Any]], today: date | None = None, history_months: int = 6) -> dict[str, Any]:
     """Mês corrente contra cada meta, com projeção e quanto ainda cabe por dia; histórico dos meses fechados."""
     today = today or date.today()
@@ -124,6 +150,8 @@ def status(transactions: list[dict[str, Any]], today: date | None = None, histor
     days_left = days_in_month - today.day + 1  # hoje ainda conta
     closed = spending._months(date(today.year, today.month, 1) - timedelta(days=1), history_months)
     table = spending.monthly_by_category(transactions, closed + [current])
+    fixed_paid, fixed_missing = _fixed_by_category(transactions, closed, current)
+    last_day = today.day == days_in_month  # mês fechado (ou terminando hoje): nada mais a esperar
     items = []
     covered: set[str] = set()
     for b in budgets():
@@ -132,8 +160,16 @@ def status(transactions: list[dict[str, Any]], today: date | None = None, histor
         # antes do 5º dia o ritmo engana (uma compra grande vira projeção absurda): usa o maior entre o gasto e a média
         history = [_spent(table, b["categories"], m) for m in closed]
         average = sum(history[-3:]) / 3 if history else 0
-        projected = spent * days_in_month / today.day if today.day >= 5 else max(spent, average)
-        state = "estourou" if spent > limit else "risco" if projected > limit or spent >= limit * b["alert_pct"] else "ok"
+        cats = set(table) | set(fixed_missing) if b["is_total"] else b["categories"]
+        fixed = sum(fixed_paid.get(c, 0) for c in cats)
+        expected = 0 if last_day else sum(fixed_missing.get(c, 0) for c in cats)
+        variable = spent - fixed
+        if today.day >= 5:
+            projected = fixed + expected + (variable * days_in_month / today.day if variable > 0 else variable)
+        else:
+            projected = max(spent + expected, average)
+        state = ("estourou" if spent > limit else "risco" if projected > limit
+                 else "perto" if spent >= limit * b["alert_pct"] else "ok")
         if not b["is_total"]:
             covered.update(b["categories"])
         items.append({
@@ -157,11 +193,12 @@ def status(transactions: list[dict[str, Any]], today: date | None = None, histor
     all_spent = _spent(table, [TOTAL], current)
     return {
         "month": current, "day": today.day, "days_in_month": days_in_month, "days_left": days_left,
-        "items": sorted(items, key=lambda i: ({"estourou": 0, "risco": 1, "ok": 2}[i["state"]], -i["pct"])),
+        "items": sorted(items, key=lambda i: (STATE_ORDER[i["state"]], -i["pct"])),
         "uncovered": uncovered, "total_limit": total_limit, "total_spent": total_spent, "all_spent": all_spent,
         "total_pct": total_spent / total_limit if total_limit else None,
         "per_day": max(total_limit - total_spent, 0) // days_left if total_limit and days_left else None,
-        "at_risk": sum(1 for i in items if i["state"] != "ok"),
+        "at_risk": sum(1 for i in items if i["state"] in ("estourou", "risco")),
+        "near_limit": sum(1 for i in items if i["state"] == "perto"),
         "coverage": (sum(i["spent"] for i in parts) / all_spent) if all_spent and parts else None,
     }
 

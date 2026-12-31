@@ -33,7 +33,8 @@ Em **Entrou e saiu** dá para comparar receitas e despesas em 6M, 12M, 24M, 36M 
 
 Em **Gastos › Lançamentos**, você pode:
 
-- clicar em **Novo lançamento** para registrar dinheiro vivo, reembolsos ou ajustes à mão (com sugestão de descrição pelo histórico);
+- buscar por nome, categoria, conta, nota ou valor no histórico inteiro, e filtrar por categoria, conta, período e valor;
+- usar **Adicionar › Novo lançamento** para registrar dinheiro vivo, reembolsos ou ajustes à mão (com sugestão de descrição pelo histórico);
 - clicar em um lançamento para editar descrição, data, valor, categoria, nota, anexar **comprovantes** (PDF ou imagem, salvos localmente) ou marcar como **Fora do resultado** (conta no saldo, sai de gastos/receitas) ou **Ignorado** (some de saldos e relatórios; use **Mostrar ignorados** para rever);
 - selecionar vários lançamentos para **recategorizar em lote**, ignorar, tirar do resultado ou exportar os selecionados em CSV;
 - clicar em **Exportar CSV** para baixar o extrato filtrado em formato compatível com planilhas.
@@ -54,7 +55,9 @@ titulares* — não contam como receita nem como despesa.
 
 Em **Gastos › Planejamento › Contas fixas**, cadastre despesas ou receitas recorrentes (semanal, quinzenal, mensal, trimestral ou anual), com ajuste opcional para o próximo dia útil no fim de semana.
 
-Quando a cobrança chega por Open Finance ou importação, o app faz a **baixa automática**, trocando o previsto pelo lançamento real sem contar em dobro. O que ainda não caiu aparece como **A vencer** ou **Atrasada**, com opção de dar baixa manual.
+Quando a cobrança chega por Open Finance ou importação, o app faz a **baixa automática**, trocando o previsto pelo lançamento real sem contar em dobro. O que ainda não caiu aparece como **A vencer** ou **Atrasada**, com opção de dar baixa manual. As atrasadas também aparecem em **Revisar**.
+
+Para contas que mudam de valor, como luz e água, marque **O valor varia todo mês**: a baixa olha só o texto do extrato. O lápis ao lado de cada conta abre a edição.
 
 ## O que entra como receita
 
@@ -69,9 +72,13 @@ compra. O dinheiro que apenas mudou de conta não vira receita nem despesa.
 Em **Gastos › Planejamento**, cada meta mostra em um card:
 
 - o que você gastou e o que ainda cabe por dia;
-- a projeção do mês e a situação da meta: **no ritmo**, **em risco** ou **estourou**;
+- a projeção do mês e a situação da meta: **no ritmo**, **perto do limite**
+  (chegou ao percentual de aviso, mas a projeção cabe), **em risco** (a projeção passa do limite) ou **estourou**;
 - o histórico dos últimos 6 meses;
 - o que está sem meta.
+
+Na projeção, gastos fixos (aluguel, assinaturas, parcelas e contas fixas) contam uma vez. Só o gasto variável segue o
+ritmo do mês.
 
 Sem metas ainda, o app sugere limites pela média dos seus últimos 3 meses e cria todas com um clique. As metas de
 gastos são da casa, mesmo com mais de um titular.

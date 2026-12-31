@@ -12,7 +12,7 @@ remover metas. **Não mude metas diretamente:** quem decide é o usuário, pelo 
 ## Passos
 
 1. **Contexto:** chame `orcamento_contexto`. Ele traz:
-   - `orcamento.metas`: por meta, limite, gasto no mês, projeção, situação (`ok`, `risco`, `estourou`), taxa de
+   - `orcamento.metas`: por meta, limite, gasto no mês, projeção, situação (`ok`, `perto`, `risco`, `estourou`), taxa de
      acerto nos últimos 6 meses e média de 3 meses;
    - `categorias_sem_meta`: gasto que nenhuma meta acompanha;
    - `receitas_e_despesas_por_mes`: quanto sobra por mês;

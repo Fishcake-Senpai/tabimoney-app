@@ -90,7 +90,7 @@ def test_adicionar_abre_o_formulario_certo(page: Page, item, caminho, dialogo):
 
 
 @pytest.mark.parametrize(("caminho", "botao", "dialogo"), [
-    ("/contas/lancamentos", "Novo lançamento", "#dlg-novo-tx"), ("/contas/fixas", "Nova conta fixa", "#dlg-nova-fixa"),
+    ("/contas/fixas", "Nova conta fixa", "#dlg-nova-fixa"),
 ])
 def test_botao_da_tela_abre_o_formulario(page: Page, caminho, botao, dialogo):
     page.goto(caminho)
@@ -276,13 +276,76 @@ def test_ultimo_lancamento_do_inicio_abre_o_painel(page: Page):
     expect(page.locator("#dlg-tx")).to_be_hidden()
 
 
-def test_busca_da_lista_filtra_sem_recarregar(page: Page):
+def test_busca_da_lista(page: Page):
     page.goto("/contas/lancamentos")
     page.get_by_label("Buscar lançamentos").fill("anthropic")
+    page.keyboard.press("Enter")
     visiveis = page.locator("#tx [data-row]:visible")
     expect(visiveis.first).to_contain_text("Anthropic")
     assert all("Anthropic" in t for t in visiveis.all_inner_texts())
     expect(page.locator("[data-count-for=tx]")).not_to_contain_text("150")
+
+
+def test_busca_acha_o_que_esta_fora_da_primeira_pagina(page: Page, base_url):
+    """A lista abre com 150 lançamentos; a busca precisa achar os mais antigos e sobreviver ao recarregar."""
+    page.goto("/contas/lancamentos")
+    contador = page.locator("[data-count-for=tx]")
+    expect(contador).to_contain_text("mostrando os 150")
+    page.get_by_label("Buscar lançamentos").fill("aluguel")
+    page.get_by_role("button", name="Buscar").click()
+    expect(contador).not_to_contain_text("mostrando")
+    assert page.locator("#tx [data-row]").count() > 12
+    expect(page).to_have_url(base_url + "/contas/lancamentos?busca=aluguel")
+    # salvar pelo painel lateral volta para a mesma busca
+    page.locator("#tx button[data-tx]").first.click()
+    expect(page.locator("#dlg-tx")).to_be_visible()
+    assert page.locator('#dlg-tx input[name="back"]').first.input_value() == "/contas/lancamentos?busca=aluguel"
+    page.keyboard.press("Escape")
+    page.get_by_label("Selecionar visíveis").check()
+    expect(page.locator("#tx-batch-bar")).to_be_visible()
+    page.reload()
+    expect(page.get_by_label("Buscar lançamentos")).to_have_value("aluguel")
+    page.get_by_role("link", name="Limpar filtros").click()
+    expect(contador).to_contain_text("mostrando os 150")
+
+
+def test_filtro_de_periodo_e_valor(page: Page):
+    page.goto("/contas/lancamentos")
+    page.get_by_text("Período e valor").click()
+    page.get_by_label("Valor mínimo (R$)").fill("2.800")
+    page.get_by_label("Valor máximo (R$)").fill("2.800")
+    page.get_by_role("button", name="Filtrar").click()
+    linhas = page.locator("#tx [data-row]")
+    expect(linhas.first).to_contain_text("Aluguel")
+    assert all("2.800,00" in t for t in linhas.all_inner_texts())
+
+
+def test_escolher_categoria_ja_filtra(page: Page, base_url):
+    page.goto("/contas/lancamentos")
+    page.get_by_label("Categoria", exact=True).first.select_option("Pets")
+    expect(page).to_have_url(base_url + "/contas/lancamentos?categoria=Pets")
+    assert all("Pets" in t for t in page.locator("#tx [data-row]").all_inner_texts())
+
+
+def test_editar_conta_fixa(page: Page):
+    page.goto("/contas/fixas")
+    page.get_by_role("button", name="Editar Energia").click()
+    dialogo = page.locator("dialog[open]")
+    expect(dialogo.get_by_label("O valor varia todo mês")).to_be_checked()
+    dialogo.get_by_label("Valor (R$)").fill("230,00")
+    dialogo.get_by_role("button", name="Salvar").click()
+    expect(page.locator("main")).to_contain_text("230,00")
+    expect(page.locator("main")).to_contain_text("valor varia")
+
+
+def test_receitas_e_despesas_em_uma_linha_no_celular(page: Page):
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.goto("/contas")
+    valores = page.locator(".hero-side dd")
+    assert valores.count() == 3
+    assert all(a <= 26 for a in valores.evaluate_all("els => els.map(e => e.getBoundingClientRect().height)"))
+    base = max(valores.evaluate_all("els => els.map(e => e.getBoundingClientRect().bottom)"))
+    assert page.locator(".hero-card .progress").bounding_box()["y"] - base >= 8
 
 
 def test_exportar_relatorio_abre_em_outra_aba(page: Page):
@@ -584,7 +647,7 @@ def test_celular_tem_a_barra_de_abas(page: Page, base_url):
 def test_periodos_mensais_mostram_historico_completo(page: Page, path, chart, data_id):
     page.goto(path)
     if chart == 'monthly':
-        page.locator('details.fold > summary').click()
+        page.locator('details.fold > summary', has_text='Mais números').click()
     graph = page.locator(f'[data-chart="{chart}"]')
     card = graph.locator('xpath=ancestor::*[contains(concat(" ", normalize-space(@class), " "), " card ")][1]')
     for key, count in [('24M', 24), ('36M', 36), ('ALL', None), ('12M', 12)]:
