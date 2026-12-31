@@ -412,6 +412,11 @@ class _Seeder:
             buy(2, 4, 13, "Airbnb", 92000, 92000, "Viagem")
             self.tx(con, 2, _month_day(today, 1, 20), "Estorno Amazon Marketplace", 8990, "Compras")
             card_by_month[(2, 1)] = card_by_month.get((2, 1), 0) + 8990
+            # jantares divididos: um já ligado ao Pix de volta (em plans), outro esperando a ligação
+            buy(2, 1, 18, "Outback Steakhouse", 20000, 20000, "Alimentação")
+            self.tx(con, 1, _month_day(today, 1, 19), "Pix recebido|Rafael Costa", 15000, "Pix e transferências")
+            buy(2, 1, 26, "Pizzaria Bráz", 16000, 16000, "Alimentação")
+            self.tx(con, 1, _month_day(today, 1, 27), "Pix recebido|Bianca Rocha", 8000, "Pix e transferências")
             self.tx(con, 1, _month_day(today, 1, 25), "Transferência para conta Inter", -50000, "Transferência própria")
             self.tx(con, 2, today, "iFood *Restaurante", -4790, "Alimentação", status="PENDING")
             self.tx(con, 5, today + timedelta(days=30), "Magazine Luiza 3/10", -18900, "Compras", status="PENDING")
@@ -701,7 +706,7 @@ class _Seeder:
 
     # ------------------------------------------------------------ metas, regras e o "agente"
     def plans(self, partner: int, quarters: list[date]) -> None:
-        from app.services import budgets, fundamentals, investor_profile, recommendations, spending, targets
+        from app.services import budgets, fundamentals, investor_profile, recommendations, refunds, spending, targets
 
         spending.create_category("Pets")
         spending.add_rule("PETZ", "Pets", note="Criada na demonstração")
@@ -710,6 +715,9 @@ class _Seeder:
             "SELECT id FROM cash_transaction WHERE description = 'Pix enviado|João Pereira' ORDER BY transaction_date DESC"
         )]
         spending.set_category(last_pix[:1], "Lazer")
+        dinner, paid_back = (db.rows("SELECT id FROM cash_transaction WHERE description = ?", (name,))[0][0]
+                             for name in ("Outback Steakhouse", "Pix recebido|Rafael Costa"))
+        refunds.link(paid_back, dinner, author="demo")
 
         for name, categories, limit in (
             ("Alimentação fora", ["Alimentação"], 60000), ("Mercado", ["Mercado"], 120000),

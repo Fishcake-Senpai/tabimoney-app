@@ -21,7 +21,7 @@ from decimal import Decimal
 from typing import Any
 
 from app.db import rows, transaction
-from app.services import analytics, household
+from app.services import analytics, household, refunds
 from app.services.ir import parametros, renda_variavel
 from app.services.ir.parametros import centavos, imposto as imposto_tabela
 
@@ -342,7 +342,8 @@ def deducoes(member: int | None, ano: int) -> dict[str, Any]:
             continue
         valor = -int(t["amount_cents"])
         aviso = None if marca else _aviso_nao_dedutivel(t["description"])
-        reembolso = int(marca["reimbursed_cents"]) if marca else 0
+        # o reembolso do plano pode estar anotado na dedução, ligado à despesa em Lançamentos, ou nos dois
+        reembolso = max(int(marca["reimbursed_cents"]) if marca else 0, refunds.refunded_cents(t))
         itens.append(_item(
             "lancamento", int(t["id"]), t["transaction_date"], t["description"], kind,
             (marca or {}).get("beneficiary") or "titular", (marca or {}).get("provider_name") or t["description"],

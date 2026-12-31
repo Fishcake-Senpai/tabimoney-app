@@ -26,7 +26,7 @@ from app.security import delete_secret, get_secret, save_secret, vault_name
 from app import __version__
 from app.services import (
     analytics, atualizador, budgets, fundamentals, household, investor_profile, patrimonio, pension, recommendations,
-    recurring, relatorio, spending, targets, transactions as tx_service, updates,
+    recurring, refunds, relatorio, spending, targets, transactions as tx_service, updates,
 )
 from app.services.categories import CATEGORY_ICON_CHOICES, INCOME_CATEGORIES, INTERNAL_CATEGORIES, category_icon
 from app.services.markdown import render as render_markdown
@@ -214,6 +214,7 @@ templates.env.filters["plural"] = plural
 templates.env.filters["day_label"] = day_label
 templates.env.filters["ago"] = ago
 templates.env.filters["tx_title"] = tx_title
+templates.env.filters["refund_summary"] = refunds.summary
 templates.env.filters["month_long"] = month_long
 templates.env.globals["long_date"] = long_date
 # ícone escolhido de cada categoria do usuário: lido uma vez por página em _render (o template renderiza na hora)
@@ -1432,6 +1433,51 @@ def delete_manual_transaction(
     except ValueError as exc:
         _flash(request, "error", str(exc))
     return _redirect(request, _local_path(back, "/contas/lancamentos"))
+
+
+@app.get("/contas/lancamentos/{tx_id}/reembolso", response_class=HTMLResponse)
+def refund_page(request: Request, tx_id: str, busca: str = "", voltar: str = "/contas/lancamentos"):
+    """Liga um reembolso à compra (a partir de qualquer um dos dois lados) ou desfaz a ligação."""
+    back = _local_path(voltar, "/contas/lancamentos")
+    try:
+        if not tx_id.isdigit():
+            raise ValueError("Lançamento não encontrado.")
+        t = refunds.get(int(tx_id))
+    except ValueError as exc:
+        _flash(request, "error", str(exc))
+        return _redirect(request, back)
+    search = busca.strip()[:120]
+    can_add = refunds.can_link(t) and bool(t["net_cents"])
+    return _page(
+        request, "refund.html", t=t, back=back, search=search, is_refund=t["amount_cents"] > 0, can_add=can_add,
+        links=t.get("refund_of") or t.get("refunds") or [],
+        candidates=refunds.candidates(t, search) if can_add else [],
+    )
+
+
+@app.post("/contas/lancamentos/{tx_id}/reembolso")
+def save_refund(
+    request: Request,
+    tx_id: int,
+    csrf_token: str = Form(...),
+    other_id: int = Form(...),
+    action: str = Form("ligar"),
+    voltar: str = Form("/contas/lancamentos"),
+):
+    _check_csrf(request, csrf_token)
+    try:
+        refund_id, purchase_id = (tx_id, other_id) if refunds.get(tx_id)["amount_cents"] > 0 else (other_id, tx_id)
+        if action == "desligar":
+            refunds.unlink(refund_id, purchase_id)
+            _flash(request, "success", "Ligação desfeita. Os dois lançamentos voltaram a contar pelo valor cheio.")
+        else:
+            purchase = refunds.link(refund_id, purchase_id)["purchase"]
+            _flash(request, "success", f"Reembolso ligado. {tx_title(purchase['description'])} agora conta como "
+                                       f"{brl(-purchase['net_cents'])}.")
+    except ValueError as exc:
+        _flash(request, "error", str(exc))
+    query = urlencode({"voltar": _local_path(voltar, "/contas/lancamentos")})
+    return _redirect(request, f"/contas/lancamentos/{tx_id}/reembolso?{query}")
 
 
 @app.post("/contas/lancamentos/lote")

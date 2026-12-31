@@ -66,6 +66,8 @@ reversível*, **sensível** (`destructiveHint`; só com pedido explícito do usu
 | `gastos_criar_lancamento` | escrita reversível | `financas gastos criar-lancamento` |
 | `gastos_editar_lancamento` | escrita reversível | `financas gastos editar-lancamento` |
 | `gastos_ignorar` | escrita reversível | `financas gastos ignorar` |
+| `gastos_ligar_reembolso` | escrita reversível | `financas gastos ligar-reembolso` |
+| `gastos_desligar_reembolso` | escrita reversível | `financas gastos desligar-reembolso` |
 | `gastos_exportar_csv` | escrita (grava um arquivo) | `financas gastos exportar-csv` |
 | `importacao_desfazer` | **sensível** | `financas importacao desfazer ID` |
 | `pendencia_dispensar` | escrita reversível | `financas pendencia dispensar TIPO CHAVE` |
@@ -152,6 +154,7 @@ casa e ignoram `--titular`. Ao recomendar, diga de quem é a análise.
 | `financas gastos excluir-categoria "Delivery" --destino Outros` | Exclui uma categoria própria. Em uso e sem `--destino`, é bloqueada (sai com código 2 e mostra o que depende dela). `--destino automatica` devolve os lançamentos à categoria automática. As padrão não podem ser excluídas |
 | `financas gastos restaurar-categoria "Delivery"` | Desfaz a exclusão: o que ainda está no destino volta para a categoria |
 | `financas gastos recategorizar --id 812 813 --categoria Alimentação` | Corrige lançamentos específicos (`--automatica` desfaz) |
+| `financas gastos ligar-reembolso --reembolso 910 --compra 812` | Liga uma entrada à compra que ela devolve: pagou 200 e recebeu 150, o gasto conta como 50 no mês da compra, e a entrada sai das receitas. `gastos listar` passa a trazer `valor_apos_reembolso` nos dois. `desligar-reembolso` desfaz |
 | `financas gastos regra --contem "PAGTO SALARIO" --categoria Salário [--conta ...] [--nota "..."]` | Regra permanente, que vale para lançamentos antigos e futuros |
 | `financas gastos regras` / `financas gastos remover-regra ID` | Lista ou remove regras |
 

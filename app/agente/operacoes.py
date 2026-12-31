@@ -12,7 +12,7 @@ from typing import Any, Callable
 
 from app import db
 from app.services import (analytics, budgets, fundamentals, household, investor_profile, patrimonio, recommendations,
-                          recurring, relatorio, spending, targets, transactions as tx_service)
+                          recurring, refunds, relatorio, spending, targets, transactions as tx_service)
 from app.services.pension import parse_amount
 
 # erros que viram {"erro": ...} na CLI e mensagem de erro no MCP
@@ -35,6 +35,10 @@ def _tx(t: dict[str, Any], names: dict[int, str]) -> dict[str, Any]:
         "titular": names.get(t.get("member_id", household.PRIMARY_ID)),
         **({"moeda_original": t["original_currency"], "valor_original": t["original_amount_cents"] / 100}
            if t.get("original_currency") else {}),
+        **({"valor_apos_reembolso": t["net_cents"] / 100,
+            "reembolsos": [{"id": r["id"], "valor": r["used_cents"] / 100} for r in t["refunds"]]} if t.get("refunds") else {}),
+        **({"valor_apos_reembolso": t["net_cents"] / 100,
+            "reembolso_de": [{"id": p["id"], "valor": p["used_cents"] / 100} for p in t["refund_of"]]} if t.get("refund_of") else {}),
     }
 
 
@@ -789,6 +793,22 @@ def gastos_ignorar(
         raise ValueError("Informe ignorado e/ou fora_do_resultado.")
     count = tx_service.set_flags(ids, is_ignored=ignorado, exclude_from_pnl=fora_do_resultado)
     return {"atualizados": count, "ignorado": ignorado, "fora_do_resultado": fora_do_resultado}
+
+
+def gastos_ligar_reembolso(reembolso_id: int, compra_id: int, autor: str = "agente") -> dict[str, Any]:
+    """Liga a entrada à compra que ela devolve: a compra conta só pelo que ficou, e a entrada deixa de ser receita."""
+    result = refunds.link(reembolso_id, compra_id, author=autor)
+    return {"ligado": True, "novo": result["new"], **_refund_payload(result)}
+
+
+def gastos_desligar_reembolso(reembolso_id: int, compra_id: int) -> dict[str, Any]:
+    return {"ligado": False, **_refund_payload(refunds.unlink(reembolso_id, compra_id))}
+
+
+def _refund_payload(result: dict[str, Any]) -> dict[str, Any]:
+    names = _member_names()
+    return {"compra": _tx(result["purchase"], names), "reembolso": _tx(result["refund"], names),
+            "gasto_que_conta": -result["purchase"]["net_cents"] / 100, "sobra_do_reembolso": result["refund"]["net_cents"] / 100}
 
 
 def gastos_exportar_csv(

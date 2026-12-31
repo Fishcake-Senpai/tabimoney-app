@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% from "_ui.html" import page_tools, icon, cat_icon, gastos_tabs %}
+{% block title %}Reembolso{% endblock %}
+{% macro link_form(other, action, label, cls) %}
+<form method="post" action="/contas/lancamentos/{{ t.id }}/reembolso">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <input type="hidden" name="other_id" value="{{ other.id }}">
+  <input type="hidden" name="action" value="{{ action }}">
+  <input type="hidden" name="voltar" value="{{ back }}">
+  <button class="btn btn-sm {{ cls }}" type="submit" aria-label="{{ label }} {{ other.title or other.description|tx_title }}">{{ label }}</button>
+</form>
+{% endmacro %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="crumb"><a href="{{ back }}">{{ icon("arrow-left", "i-sm") }} Voltar</a></div>
+    <h1>{{ "Reembolso" if is_refund else "Reembolsos da compra" }}</h1>
+  </div>
+  {{ page_tools() }}
+</div>
+
+<section class="card hero-card">
+  <div class="hero-row">
+    <div class="hero">
+      <div class="hero-label">{{ t.description|tx_title }} · {{ t.transaction_date|date_br }}</div>
+      {% if is_refund %}
+      <div class="hero-value money">{{ t.amount_cents|brl_hero }}</div>
+      <div class="hero-meta"><span>{% if links %}{{ t|refund_summary }}{% else %}Ainda não está ligado a uma compra.{% endif %}</span></div>
+      {% else %}
+      <div class="hero-value money">{{ (-t.net_cents)|brl_hero }}</div>
+      <div class="hero-meta"><span>{% if links %}É o que conta como gasto. Você pagou {{ (-t.amount_cents)|brl }} e {{ (t.net_cents - t.amount_cents)|brl }} voltaram.{% else %}Conta inteiro como gasto. Nada voltou ainda.{% endif %}</span></div>
+      {% endif %}
+    </div>
+  </div>
+</section>
+
+{% if links %}
+<section class="card card-flush" id="ligados">
+  <div class="card-head"><h2 class="card-title">{{ ("Compra ligada" if links|length == 1 else "Compras ligadas") if is_refund else ("Reembolso ligado" if links|length == 1 else "Reembolsos ligados") }}</h2></div>
+  <div class="rows">
+    {% for l in links %}
+    <div class="row">
+      <span class="row-main"><span class="row-title">{{ l.title }}</span><span class="row-sub">{{ l.date|date_br }} · {{ l.amount_cents|abs|brl }}</span></span>
+      <span class="row-end"><b class="money">{{ l.used_cents|brl }}</b><small>abatidos</small></span>
+      {{ link_form(l, "desligar", "Desligar", "btn-ghost") }}
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{% if can_add %}
+<div class="toolbar list-toolbar">
+  <h2 class="card-title">{% if is_refund %}{{ "Ligar o que sobrou a outra compra" if links else "Qual compra foi reembolsada?" }}{% else %}{{ "Ligar outro reembolso" if links else "Qual entrada é o reembolso?" }}{% endif %}</h2>
+  <form method="get" action="/contas/lancamentos/{{ t.id }}/reembolso" class="tx-search" role="search">
+    <input type="hidden" name="voltar" value="{{ back }}">
+    <label class="search">{{ icon("search") }}<input type="search" name="busca" value="{{ search }}" maxlength="120" placeholder="Nome, valor ou nota" aria-label="Buscar no histórico"></label>
+    <button class="btn btn-sm" type="submit">Buscar</button>
+  </form>
+</div>
+{% if candidates %}
+<section class="card card-flush" id="sugestoes">
+  <div class="rows">
+    {% for c in candidates %}
+    <div class="row">
+      {{ cat_icon(c.category) }}
+      <span class="row-main"><span class="row-title">{{ c.description|tx_title }}</span><span class="row-sub">{{ c.transaction_date|date_br }} · {{ c.category or "Sem categoria" }} · {{ c.account_name }}</span></span>
+      <span class="row-end"><b class="money {{ 'up' if c.amount_cents > 0 }}">{{ c.amount_cents|brl_signed }}</b>{% if c.net_cents != c.amount_cents %}<small>restam {{ c.net_cents|abs|brl }}</small>{% endif %}</span>
+      {{ link_form(c, "ligar", "Ligar", "") }}
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% else %}
+<div class="card empty"><h2>{{ "Nada encontrado" if search else "Nenhuma sugestão por perto" }}</h2><p>{{ "Tente outro nome ou valor." if search else "Busque pelo nome ou pelo valor no histórico inteiro." }}</p></div>
+{% endif %}
+{% elif not links %}
+<div class="card empty"><h2>Este lançamento não pode ser ligado</h2><p>Ele está ignorado ou é uma movimentação interna. Se não for, troque a categoria em Lançamentos.</p></div>
+{% endif %}
+{% endblock %}

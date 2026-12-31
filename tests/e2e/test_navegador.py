@@ -327,6 +327,26 @@ def test_escolher_categoria_ja_filtra(page: Page, base_url):
     assert all("Pets" in t for t in page.locator("#tx [data-row]").all_inner_texts())
 
 
+def test_ligar_e_desligar_reembolso(page: Page, base_url):
+    """Do painel da entrada até a compra: a lista mostra quanto ela conta, e desligar volta ao que era."""
+    page.goto("/contas/lancamentos?busca=bianca")
+    page.locator("#tx button[data-tx]").first.click()
+    page.locator("#dlg-tx").get_by_role("link", name="Ligar a uma compra").click()
+    expect(page.locator("h1")).to_have_text("Reembolso")
+    page.get_by_role("button", name="Ligar Pizzaria Bráz").click()
+    expect(_aviso(page)).to_contain_text("Pizzaria Bráz agora conta como R$ 80,00.")
+    page.get_by_role("link", name="Voltar").click()
+    expect(page).to_have_url(base_url + "/contas/lancamentos?busca=bianca")
+    page.goto("/contas/lancamentos?busca=pizzaria")
+    linha = page.locator("#tx button[data-tx]").first
+    expect(linha).to_contain_text("gasto real R$ 80,00")
+    linha.click()
+    expect(page.locator("#dlg-tx")).to_contain_text("Voltaram R$ 80,00. O gasto conta como R$ 80,00.")
+    page.locator("#dlg-tx").get_by_role("link", name="Ver ou mudar").click()
+    page.get_by_role("button", name="Desligar Pix recebido · Bianca Rocha").click()
+    expect(_aviso(page)).to_contain_text("Ligação desfeita.")
+
+
 def test_editar_conta_fixa(page: Page):
     page.goto("/contas/fixas")
     page.get_by_role("button", name="Editar Energia").click()

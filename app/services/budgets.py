@@ -2,7 +2,7 @@
 
 Uma meta agrupa uma ou mais categorias de gasto com um limite mensal. Cada categoria pertence a no máximo
 uma meta, para o total não contar o mesmo gasto duas vezes; `["*"]` é a meta de gasto total do mês.
-O gasto segue a mesma regra da tela Gastos: saídas menos estornos, sem movimentos internos.
+O gasto segue a mesma regra da tela Gastos: saídas menos estornos e reembolsos, sem movimentos internos.
 
 No mês corrente, a projeção separa o gasto fixo do variável. O fixo (aluguel, assinatura, parcela, conta fixa)
 conta uma vez, e o que costuma vir e ainda não caiu entra pelo valor de sempre; só o variável segue o ritmo até
@@ -134,7 +134,7 @@ def _fixed_by_category(transactions: list[dict[str, Any]], closed: list[str], cu
         key = spending.normalize(spending.merchant(t["description"]))
         if key in usual or t.get("recurring_id") or spending.parcela(t["description"]):
             seen.add(key)
-            paid[t["category"] or "Outros"] -= int(t["amount_cents"])
+            paid[t["category"] or "Outros"] -= spending.net_cents(t)
     missing: dict[str, int] = defaultdict(int)
     for key, charge in usual.items():
         if key not in seen:

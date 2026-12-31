@@ -367,7 +367,7 @@ def export_csv(transactions: list[dict[str, Any]]) -> bytes:
     writer = csv.writer(buf, delimiter=";", lineterminator="\r\n")
     writer.writerow([
         "ID", "Data", "Descrição", "Categoria", "Conta", "Valor", "Status",
-        "Ignorado", "Fora do resultado", "Conta fixa", "Nota", "Comprovantes",
+        "Ignorado", "Fora do resultado", "Conta fixa", "Nota", "Comprovantes", "Valor após reembolso",
     ])
     for t in transactions:
         amount = f"{int(t['amount_cents']) / 100:.2f}".replace(".", ",")
@@ -384,6 +384,7 @@ def export_csv(transactions: list[dict[str, Any]]) -> bytes:
             "Sim" if t.get("recurring_id") else "Não",
             t.get("note") or "",
             int(t.get("attachment_count") or 0),
+            f"{spending.net_cents(t) / 100:.2f}".replace(".", ","),
         ])
     return buf.getvalue().encode("utf-8-sig")
 

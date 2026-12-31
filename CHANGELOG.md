@@ -11,6 +11,9 @@ base (sempre por migração automática) e o contrato da CLI.
 
 ## [Não lançado]
 
+### Adicionado
+- **Reembolso ligado à compra**: em Lançamentos, ligue o Pix ou estorno que voltou à compra. Pagou R$ 200 e recebeu R$ 150, o gasto conta como R$ 50 no mês e na categoria da compra, e a entrada deixa de ser receita. Vale para gastos, orçamento, relatório, CSV (coluna **Valor após reembolso**) e deduções do Imposto de Renda. Também no MCP (`gastos_ligar_reembolso` e `gastos_desligar_reembolso`) e na CLI.
+
 ### Alterado
 - **Navegação nova**: seis lugares no menu (Início, Gastos, Investimentos, Bens, Impostos e Revisar). **Patrimônio** agora se chama **Bens**. Os endereços das telas não mudaram.
 - **Revisar** (`/revisar`): reúne o que pede atenção, com abas para pendências, sugestões da IA e análises. O número no menu substitui o sino.
