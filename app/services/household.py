@@ -364,6 +364,7 @@ def remove_item(item_id: str) -> None:
     """Para de sincronizar o item; as contas e o histórico dele ficam."""
     with transaction() as connection:
         connection.execute("DELETE FROM pluggy_item WHERE item_id = ?", (item_id.strip().lower(),))
+        connection.execute("DELETE FROM app_setting WHERE key = ?", (f"pluggy_item_status:{item_id.strip().lower()}",))
 
 
 def set_item_member(item_id: str, member_id: int) -> int:

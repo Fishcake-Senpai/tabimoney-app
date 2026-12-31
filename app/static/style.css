@@ -853,6 +853,7 @@ a.welcome-step:hover { background: var(--surface-2); }
 label.set-label { cursor: pointer; }
 .set-label b { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 550; color: var(--text); }
 .set-label small { display: block; color: var(--muted); font-size: 12.5px; margin-top: 2px; overflow-wrap: anywhere; }
+.set-label small.warn { color: var(--warn); }
 .set-actions { display: flex; align-items: center; gap: 8px; flex: none; }
 .set-actions form { margin: 0; }
 .set-inline input { width: 190px; height: 32px; }

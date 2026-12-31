@@ -857,3 +857,37 @@ def test_valores_dos_cards_cabem_no_celular(page: Page, caminho):
     page.evaluate("document.fonts.ready")
     cortados = page.locator(".stat-value, .kpi-value").evaluate_all("els => els.filter(e => e.scrollWidth > e.clientWidth).map(e => e.textContent)")
     assert not cortados, f"{caminho}: {cortados}"
+
+
+# ---------------------------------------------------------------- backup e bancos
+
+def test_senha_do_backup_baixar_e_escolher_pasta(page: Page, dados_do_servidor, tmp_path):
+    pasta = tmp_path / "nuvem"
+    pasta.mkdir()
+    page.goto("/configuracoes#dados")
+    page.get_by_role("button", name="Criar senha").click()
+    janela = page.locator("#dlg-senha-backup")
+    janela.get_by_label("Senha", exact=True).fill("senha de teste 1")
+    janela.get_by_label("Repita a senha").fill("senha de teste 1")
+    janela.get_by_role("button", name="Salvar senha").click()
+    expect(page.locator(".flash")).to_contain_text("Senha do backup salva")
+
+    with page.expect_download() as baixado:
+        page.locator("form[action='/backup'] button").click()
+    assert baixado.value.suggested_filename.endswith(".tabimoney")
+
+    page.goto("/configuracoes#dados")
+    page.get_by_role("button", name="Escolher pasta").click()
+    page.locator("#dlg-pasta-backup").get_by_label("Caminho da pasta").fill(str(pasta))
+    page.get_by_role("button", name="Salvar pasta").click()
+    expect(page.locator("#dados")).to_contain_text(str(pasta))
+    page.get_by_role("button", name="Fazer agora").click()
+    expect(page.locator(".flash")).to_contain_text("Backup salvo em")
+    assert [p.suffix for p in pasta.iterdir()] == [".tabimoney"]
+
+
+def test_banco_com_autorizacao_vencendo_leva_as_conexoes(page: Page, base_url):
+    page.goto("/revisar")
+    page.locator(".main .inbox").get_by_role("link", name=re.compile("autorização vence em")).click()
+    expect(page).to_have_url(base_url + "/configuracoes#open-finance")
+    expect(page.locator("#open-finance")).to_contain_text("Com aviso")

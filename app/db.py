@@ -10,7 +10,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import date, datetime
 from pathlib import Path
-from typing import Callable, Iterator, TypeVar
+from typing import BinaryIO, Callable, Iterator, TypeVar
 
 import sqlcipher3
 
@@ -242,38 +242,42 @@ def transaction(path: Path | None = None) -> Iterator[sqlcipher3.Connection]:
             connection.close()
 
 
+def _apply_migrations(connection) -> None:
+    connection.execute(
+        "CREATE TABLE IF NOT EXISTS schema_migrations "
+        "(version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"
+    )
+    applied = {
+        row[0]
+        for row in connection.execute("SELECT version FROM schema_migrations").fetchall()
+    }
+    for migration in sorted(MIGRATIONS_DIR.glob("[0-9]*_*.sql")):
+        version = int(migration.name.split("_", maxsplit=1)[0])
+        if version in applied:
+            continue
+        sql = migration.read_text(encoding="utf-8")
+        connection.executescript(
+            "BEGIN IMMEDIATE;\n"
+            + sql
+            + f"\nINSERT OR IGNORE INTO schema_migrations(version) VALUES ({version});\nCOMMIT;"
+        )
+    profile = connection.execute(
+        "SELECT value FROM app_setting WHERE key = 'db_crypto_profile'"
+    ).fetchone()
+    if profile and profile["value"] != db_crypto.CRYPTO_PROFILE:
+        raise db_crypto.DatabaseCryptoError(
+            "Esta base usa um perfil de criptografia que esta versão do app não conhece."
+        )
+    connection.execute(
+        "INSERT OR IGNORE INTO app_setting(key, value) VALUES ('db_crypto_profile', ?)",
+        (db_crypto.CRYPTO_PROFILE,),
+    )
+    connection.commit()
+
+
 def init_db() -> None:
     with session() as connection:
-        connection.execute(
-            "CREATE TABLE IF NOT EXISTS schema_migrations "
-            "(version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"
-        )
-        applied = {
-            row[0]
-            for row in connection.execute("SELECT version FROM schema_migrations").fetchall()
-        }
-        for migration in sorted(MIGRATIONS_DIR.glob("[0-9]*_*.sql")):
-            version = int(migration.name.split("_", maxsplit=1)[0])
-            if version in applied:
-                continue
-            sql = migration.read_text(encoding="utf-8")
-            connection.executescript(
-                "BEGIN IMMEDIATE;\n"
-                + sql
-                + f"\nINSERT OR IGNORE INTO schema_migrations(version) VALUES ({version});\nCOMMIT;"
-            )
-        profile = connection.execute(
-            "SELECT value FROM app_setting WHERE key = 'db_crypto_profile'"
-        ).fetchone()
-        if profile and profile["value"] != db_crypto.CRYPTO_PROFILE:
-            raise db_crypto.DatabaseCryptoError(
-                "Esta base usa um perfil de criptografia que esta versão do app não conhece."
-            )
-        connection.execute(
-            "INSERT OR IGNORE INTO app_setting(key, value) VALUES ('db_crypto_profile', ?)",
-            (db_crypto.CRYPTO_PROFILE,),
-        )
-        connection.commit()
+        _apply_migrations(connection)
     invalidate_data_cache()
 
 
@@ -329,7 +333,7 @@ def encrypt_legacy_backups() -> dict[str, list[str]]:
     return db_crypto.encrypt_legacy_backups(folder, key, skip)
 
 
-def _validate_connection(connection) -> tuple[bool, str]:
+def _validate_connection(connection, allow_older: bool = False) -> tuple[bool, str]:
     integrity = connection.execute("PRAGMA integrity_check").fetchone()[0]
     if integrity != "ok":
         return False, "A verificação de integridade do SQLite falhou."
@@ -344,10 +348,12 @@ def _validate_connection(connection) -> tuple[bool, str]:
         (int(file.name.split("_", maxsplit=1)[0]) for file in MIGRATIONS_DIR.glob("[0-9]*_*.sql")),
         default=0,
     )
-    if current_version < expected_version:
-        return False, "A versão do esquema não é compatível com esta aplicação."
     if current_version > expected_version:
         return False, "O backup foi criado por uma versão mais recente do aplicativo."
+    if current_version < expected_version:
+        if allow_older and current_version:
+            return True, "Base de uma versão anterior."
+        return False, "A versão do esquema não é compatível com esta aplicação."
     present = {
         row[0]
         for row in connection.execute(
@@ -372,7 +378,7 @@ def _validate_connection(connection) -> tuple[bool, str]:
     return True, "Base válida."
 
 
-def validate_database(path: Path) -> tuple[bool, str]:
+def validate_database(path: Path, allow_older: bool = False) -> tuple[bool, str]:
     """Valida uma base plaintext antiga ou uma base criptografada com a chave do cofre."""
     if not path.is_file() or path.stat().st_size == 0:
         return False, "O arquivo está vazio ou não existe."
@@ -381,7 +387,7 @@ def validate_database(path: Path) -> tuple[bool, str]:
             connection = sqlite3.connect(path, timeout=5)
             try:
                 connection.execute("PRAGMA trusted_schema = OFF")
-                return _validate_connection(connection)
+                return _validate_connection(connection, allow_older)
             finally:
                 connection.close()
         except (sqlite3.DatabaseError, sqlcipher3.DatabaseError):
@@ -399,26 +405,68 @@ def validate_database(path: Path) -> tuple[bool, str]:
         problems = connection.execute("PRAGMA cipher_integrity_check").fetchall()
         if problems:
             return False, "A verificação de autenticação da base criptografada falhou."
-        return _validate_connection(connection)
+        return _validate_connection(connection, allow_older)
     except (sqlite3.DatabaseError, sqlcipher3.DatabaseError):
         return False, "Não foi possível abrir esse arquivo como uma base SQLite válida."
     finally:
         connection.close()
 
 
-def _prepare_restore_file(source: Path, destination: Path) -> Path:
-    """Aceita backup plaintext antigo ou criptografado atual e devolve uma cópia criptografada pronta para entrar."""
-    valid, reason = validate_database(source)
-    if not valid:
-        raise ValueError(reason)
+def _open_restore_file(source: Path, staged: Path, key: db_crypto.DatabaseKey, password: str) -> None:
+    """Grava em `staged` o conteúdo do backup com a chave deste computador, seja qual for o formato dele."""
+    if not source.is_file() or source.stat().st_size == 0:
+        raise ValueError("O arquivo está vazio ou não existe.")
+    if db_crypto.is_plaintext(source):
+        valid, reason = validate_database(source, allow_older=True)
+        if not valid:
+            raise ValueError(reason)
+        db_crypto.encrypt_copy(source, staged, key)
+        return
+    try:
+        db_crypto.verify_encrypted(source, key)
+    except db_crypto.DatabaseKeyError:
+        pass  # não é deste computador: só abre com a senha do backup
+    else:
+        shutil.copy2(source, staged)
+        return
+    from app.services import copias
+
+    # a senha digitada e, se for outra ou nenhuma, a que este computador já usa nos backups dele
+    attempts = [p for p in dict.fromkeys((password, copias.saved_password())) if p]
+    for attempt in attempts:
+        try:
+            copias.unpack(source, staged, key, attempt)
+            copias.remember_password(attempt)
+            return
+        except db_crypto.DatabaseKeyError:
+            continue
+    raise ValueError(
+        "A senha não abre este backup. Confira maiúsculas e acentos. Um backup feito sem senha só abre no computador "
+        "em que foi criado." if password else
+        "Este backup não abre com a chave deste computador. Digite a senha do backup; um backup feito sem senha só "
+        "abre no computador em que foi criado."
+    )
+
+
+def _prepare_restore_file(source: Path, destination: Path, password: str = "") -> Path:
+    """Aceita backup antigo em texto claro, o criptografado deste computador ou o portátil com senha, e devolve uma
+    cópia criptografada pronta para entrar. Um backup de versão anterior do app passa pelas migrações na cópia."""
     key = db_crypto.get_or_create_key(destination)
     staged = destination.with_name(destination.name + ".restore-staged")
     staged.unlink(missing_ok=True)
     try:
-        if db_crypto.is_plaintext(source):
-            db_crypto.encrypt_copy(source, staged, key)
-        else:
-            shutil.copy2(source, staged)
+        _open_restore_file(source, staged, key, password)
+        valid, reason = validate_database(staged, allow_older=True)
+        if not valid:
+            raise ValueError(reason)
+        try:
+            connection = db_crypto.connect(staged, key)
+            try:
+                _apply_migrations(connection)
+            finally:
+                connection.close()
+        except sqlcipher3.DatabaseError as exc:
+            raise ValueError("Não foi possível atualizar esse backup para a versão atual do app.") from exc
         valid, reason = validate_database(staged)
         if not valid:
             raise ValueError(reason)
@@ -428,28 +476,28 @@ def _prepare_restore_file(source: Path, destination: Path) -> Path:
         raise
 
 
-def restore_database(uploaded_bytes: bytes) -> Path:
+def restore_database(uploaded: bytes | BinaryIO, password: str = "") -> Path:
     close_scoped_connections()
     folder = data_dir()
     candidate = folder / "restore-candidate.sqlite3"
-    candidate.write_bytes(uploaded_bytes)
     prepared: Path | None = None
     try:
-        prepared = _prepare_restore_file(candidate, database_path())
+        with candidate.open("wb") as file:
+            if isinstance(uploaded, bytes):
+                file.write(uploaded)
+            else:
+                shutil.copyfileobj(uploaded, file, 1024 * 1024)
+        prepared = _prepare_restore_file(candidate, database_path(), password)
         backup = create_backup()
         db_crypto.remove_sidecars(database_path())
         prepared.replace(database_path())
         db_crypto.invalidate(database_path())
         invalidate_data_cache(database_path())
-        if prepared != candidate:
-            prepared.unlink(missing_ok=True)
-        candidate.unlink(missing_ok=True)
         return backup
-    except Exception:
+    finally:
         candidate.unlink(missing_ok=True)
-        if prepared and prepared != candidate:
+        if prepared:
             prepared.unlink(missing_ok=True)
-        raise
 
 
 def restore_file(backup: Path) -> None:
