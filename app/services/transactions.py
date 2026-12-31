@@ -14,6 +14,7 @@ from app import db
 from app.db import rows, transaction
 from app.services import spending
 from app.services.categories import categorize
+from app.services.formatting import brl, tx_title
 
 MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024  # 10 MB
 ALLOWED_EXTENSIONS = {
@@ -331,6 +332,34 @@ def excluded_pnl_categories() -> set[str]:
 
 
 # ---------------------------------------------------------------- exportar CSV
+
+def _search_text(t: dict[str, Any]) -> str:
+    value = brl(abs(int(t["amount_cents"])))[3:]  # "1.234,56"; também sem o ponto de milhar
+    return spending.normalize(" ".join((
+        t["description"], tx_title(t["description"]), t.get("category") or "", t.get("account_name") or "",
+        t.get("note") or "", value, value.replace(".", ""),
+    )))
+
+
+def filter_transactions(
+    transactions: list[dict[str, Any]], *, search: str = "", category: str = "", account: str = "",
+    start: str = "", end: str = "", minimum: int | None = None, maximum: int | None = None,
+) -> list[dict[str, Any]]:
+    """Filtros de Gastos › Lançamentos e do CSV. A busca olha descrição, categoria, conta, nota e valor, sem acento;
+    `minimum` e `maximum` são em centavos e valem para entrada e saída."""
+    needle = spending.normalize(search)
+    wanted_category = spending.normalize(category)
+    return [
+        t for t in transactions
+        if (not wanted_category or spending.normalize(t.get("category") or "") == wanted_category)
+        and (not account or t.get("account_name") == account)
+        and (not start or t["transaction_date"][:10] >= start)
+        and (not end or t["transaction_date"][:10] <= end)
+        and (minimum is None or abs(t["amount_cents"]) >= minimum)
+        and (maximum is None or abs(t["amount_cents"]) <= maximum)
+        and (not needle or needle in _search_text(t))
+    ]
+
 
 def export_csv(transactions: list[dict[str, Any]]) -> bytes:
     """Exporta lançamentos em CSV (UTF-8 com BOM, separador ';', compatível com Excel em português)."""

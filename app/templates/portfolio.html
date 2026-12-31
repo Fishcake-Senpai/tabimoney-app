@@ -38,7 +38,7 @@
   </article>
   <article class="card span-4">
     <div class="card-head"><h2 class="card-title">Por classe</h2></div>
-    {{ hbars(allocation|rejectattr("label", "in", ["Caixa", "Renda fixa", "Caixinha", "Tesouro", "Previdência", "Fundo"])|list) }}
+    {{ hbars(allocation) }}
   </article>
 </section>
 
@@ -100,6 +100,20 @@
     </table>
   </div>
 </section>
+{% if closed_assets %}
+<details class="fold">
+  <summary>Posições encerradas <small>{{ closed_assets|length|plural("ativo", "ativos") }}</small></summary>
+  <div class="fold-body rows">
+    {% for a in closed_assets %}
+    <a class="row" href="/ativo/{{ a.ticker }}">
+      <span class="row-icon">{{ a.ticker[:4] }}</span>
+      <span class="row-main"><span class="row-title">{{ a.ticker }}</span><span class="row-sub">{{ a.name }}{% if a.income %} · proventos {{ a.income|brl }}{% endif %}</span></span>
+      <span class="row-end"><b class="money {{ a.realized|tone }}">{{ a.realized|brl_signed }}</b><small>resultado na venda</small></span>
+    </a>
+    {% endfor %}
+  </div>
+</details>
+{% endif %}
 {% else %}
 <section class="grid">
   <article class="card span-8 card-flush">

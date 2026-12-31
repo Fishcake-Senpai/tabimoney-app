@@ -237,8 +237,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--mes")
     p = cmd(g, "salvar", lambda a: op.contas_fixas_salvar(
         a.descricao, a.valor, a.frequencia, a.tipo, a.conta, a.categoria, a.dia, a.inicio, a.fim,
-        not a.sem_dia_util, a.padrao, a.id, member=_MEMBER, autor=a.autor),
+        not a.sem_dia_util, a.padrao, a.id, member=_MEMBER, autor=a.autor, valor_variavel=a.valor_variavel),
         help="cria ou atualiza uma conta fixa")
+    p.add_argument("--valor-variavel", action=argparse.BooleanOptionalAction, default=None,
+                   help="conta que muda de valor (luz, água): a baixa casa pela descrição")
     p.add_argument("--descricao", required=True)
     p.add_argument("--valor", required=True)
     p.add_argument("--frequencia", choices=["weekly", "biweekly", "monthly", "quarterly", "yearly"], default="monthly")

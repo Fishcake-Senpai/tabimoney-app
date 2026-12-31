@@ -468,12 +468,14 @@ def registrar(server: MCPServer, sessao: Sessao) -> None:  # noqa: C901 - uma li
         dia_util: bool = True,
         padrao: Annotated[str | None, Field(description="Texto no extrato para casar a baixa automática.")] = None,
         conta_fixa_id: int | None = None,
+        valor_variavel: Annotated[bool | None, Field(
+            description="true para conta que muda de valor (luz, água): a baixa casa pela descrição. Sem informar, mantém.")] = None,
         titular: Titular = None,
     ) -> CallToolResult:
         """Cria ou atualiza uma conta fixa com baixa automática no extrato."""
         return sessao.rodar(ctx, ESCRITA, lambda m: op.contas_fixas_salvar(
             descricao, valor, frequencia, tipo, conta, categoria, dia, inicio, fim, dia_util, padrao, conta_fixa_id,
-            member=m, autor=sessao.autor(ctx)), titular, True)
+            member=m, autor=sessao.autor(ctx), valor_variavel=valor_variavel), titular, True)
 
     @tool(SENSIVEL, "Remover conta fixa")
     def contas_fixas_remover(conta_fixa_id: int, ctx: Context) -> CallToolResult:

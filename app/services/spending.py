@@ -9,6 +9,7 @@ from __future__ import annotations
 import calendar
 import json
 import re
+import statistics
 import unicodedata
 from collections import Counter, defaultdict
 from datetime import date, timedelta
@@ -482,6 +483,44 @@ def merchant(description: str) -> str:
     """Estabelecimento a partir da descrição: último trecho de 'Pix|Nome' e sem o '3/10' da parcela."""
     text = (description or "").split("|")[-1].strip()
     return re.sub(r"\s*\(?\d{1,2}/\d{1,2}\)?$", "", text) or "Sem descrição"
+
+
+_PARCELA = re.compile(r"(?:parc(?:ela)?\.?\s*)?\(?(\d{1,2})\s*(?:/|de)\s*(\d{1,2})\)?\s*$", re.I)
+
+
+def parcela(descricao: str) -> tuple[int, int] | None:
+    """'Magazine Luiza 3/10' → (3, 10). Só vale de 1/2 até 48/48."""
+    m = _PARCELA.search((descricao or "").strip())
+    if not m:
+        return None
+    n, total = int(m.group(1)), int(m.group(2))
+    return (n, total) if 1 <= n <= total and 2 <= total <= 48 else None
+
+
+def stable_charges(transactions: list[dict[str, Any]], months: list[str], minimum: int = 3) -> dict[str, dict[str, Any]]:
+    """Contas e assinaturas: o mesmo estabelecimento em pelo menos `minimum` dos meses, no máximo duas vezes por mês
+    e com valor estável (contas de casa variam mais, como a luz). Recebe só saídas que são gasto; parcelas não contam."""
+    wanted = set(months)
+    groups: dict[str, dict[str, Any]] = {}
+    for t in transactions:
+        month = t["transaction_date"][:7]
+        if month not in wanted or t["amount_cents"] >= 0 or parcela(t["description"]):
+            continue
+        name = merchant(t["description"])
+        group = groups.setdefault(normalize(name), {"name": name, "category": t["category"] or "Outros", "months": defaultdict(list)})
+        group["months"][month].append(-int(t["amount_cents"]))
+    output = {}
+    for key, group in groups.items():
+        by_month = group["months"]
+        if len(by_month) < minimum or any(len(v) > 2 for v in by_month.values()):
+            continue
+        charges = [v for values in by_month.values() for v in values]
+        tolerance = 1.6 if group["category"] in ("Casa", "Moradia") else 1.25
+        if min(charges) <= 0 or max(charges) / min(charges) > tolerance:
+            continue
+        output[key] = {"name": group["name"], "category": group["category"],
+                       "monthly": int(statistics.median(sum(v) for v in by_month.values()))}
+    return output
 
 
 def _cumulative(items: list[dict[str, Any]], month: str, days: int, upto: int | None = None) -> list[int | None]:

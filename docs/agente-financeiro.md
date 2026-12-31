@@ -319,9 +319,12 @@ As regras de cálculo:
 - **Categorias:** cada uma pertence a no máximo uma meta. A meta com `"*"` (`--total`) acompanha todos os gastos do mês.
 - **Situação da meta:**
   - `estourou`: o gasto passou do limite;
-  - `risco`: a projeção passa do limite ou o gasto chegou ao % de aviso;
-  - `ok`: nenhum dos dois.
-- **Projeção:** o gasto até hoje levado ao mês inteiro; antes do 5º dia, vale o maior entre o gasto e a média de 3 meses.
+  - `risco`: a projeção passa do limite;
+  - `perto`: o gasto chegou ao % de aviso, mas a projeção cabe no limite;
+  - `ok`: nenhum deles.
+- **Projeção:** gasto fixo (conta fixa, parcela ou cobrança estável nos 3 meses anteriores) conta uma vez, o fixo que
+  ainda não caiu entra pelo valor de sempre e só o gasto variável segue o ritmo até hoje. Antes do 5º dia, vale o maior
+  entre o gasto (com o fixo esperado) e a média de 3 meses.
 
 Formato de `importar-recomendacoes`:
 

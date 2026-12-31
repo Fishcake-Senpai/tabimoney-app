@@ -233,16 +233,7 @@ def _estabelecimentos(gastos_tx: list[dict[str, Any]], mascarar: bool) -> list[d
     return sorted(saida, key=lambda x: -x["valor"])
 
 
-_PARCELA = re.compile(r"(?:parc(?:ela)?\.?\s*)?\(?(\d{1,2})\s*(?:/|de)\s*(\d{1,2})\)?\s*$", re.I)
-
-
-def parcela(descricao: str) -> tuple[int, int] | None:
-    """'Magazine Luiza 3/10' → (3, 10). Só vale de 1/2 até 48/48."""
-    m = _PARCELA.search((descricao or "").strip())
-    if not m:
-        return None
-    n, total = int(m.group(1)), int(m.group(2))
-    return (n, total) if 1 <= n <= total and 2 <= total <= 48 else None
+parcela = spending.parcela
 
 
 def _somar_meses(mes: str, n: int) -> str:
@@ -296,28 +287,10 @@ def _recorrentes(transacoes: list[dict[str, Any]], p: Periodo, mascarar: bool) -
     """Contas e assinaturas: o mesmo estabelecimento em pelo menos 3 dos 4 meses até o fim do período, no máximo
     duas vezes por mês e com valor estável (contas de casa variam mais, como a luz)."""
     janela = [_somar_meses(p.meses[-1], -k) for k in range(3, -1, -1)]
-    grupos: dict[str, dict[str, Any]] = {}
-    for t in transacoes:
-        mes = t["transaction_date"][:7]
-        if mes not in janela or t["amount_cents"] >= 0 or _tipo(t) != "out" or parcela(t["description"]):
-            continue
-        nome = spending.merchant(t["description"])
-        g = grupos.setdefault(spending.normalize(nome), {"nome": nome, "categoria": _cat(t), "meses": defaultdict(list)})
-        g["meses"][mes].append(-int(t["amount_cents"]))
-    itens = []
-    for g in grupos.values():
-        meses = g["meses"]
-        if len(meses) < 3 or any(len(v) > 2 for v in meses.values()):
-            continue
-        cobrancas = [v for vs in meses.values() for v in vs]
-        tolerancia = 1.6 if g["categoria"] in ("Casa", "Moradia") else 1.25
-        if min(cobrancas) <= 0 or max(cobrancas) / min(cobrancas) > tolerancia:
-            continue
-        mensal = int(statistics.median(sum(v) for v in meses.values()))
-        itens.append({
-            "nome": mascarar_descricao(g["nome"], g["categoria"]) if mascarar else g["nome"], "categoria": g["categoria"],
-            "mensal": mensal, "anual": mensal * 12, "assinatura": g["categoria"] == "Assinaturas",
-        })
+    itens = [{
+        "nome": mascarar_descricao(g["name"], g["category"]) if mascarar else g["name"], "categoria": g["category"],
+        "mensal": g["monthly"], "anual": g["monthly"] * 12, "assinatura": g["category"] == "Assinaturas",
+    } for g in spending.stable_charges([t for t in transacoes if _tipo(t) == "out"], janela).values()]
     itens.sort(key=lambda x: -x["mensal"])
     total = sum(i["mensal"] for i in itens)
     return {"itens": itens, "mensal": total, "anual": total * 12,
@@ -346,16 +319,16 @@ def _orcamento(casa: list[dict[str, Any]], p: Periodo, hoje: date) -> dict[str, 
             mensais = {m: budgets._spent(tabela, b["categories"], m) for m in meses}
             gasto = sum(mensais.values())
             limite = b["monthly_limit_cents"] * len(meses)
-            estado = "estourou" if gasto > limite else "risco" if gasto >= limite * b["alert_pct"] else "ok"
+            estado = "estourou" if gasto > limite else "perto" if gasto >= limite * b["alert_pct"] else "ok"
             itens.append({
                 "nome": b["name"], "gasto": gasto, "limite": limite, "pct": gasto / limite if limite else 0,
                 "estado": estado, "projecao": None, "total": b["is_total"],
                 "cumpridos": sum(1 for m in fechados if mensais[m] <= b["monthly_limit_cents"]), "fechados": len(fechados),
             })
-        itens.sort(key=lambda i: ({"estourou": 0, "risco": 1, "ok": 2}[i["estado"]], -i["pct"]))
+        itens.sort(key=lambda i: (budgets.STATE_ORDER[i["estado"]], -i["pct"]))
     for i in itens:
         i["barra"] = min(i["pct"], 1)
-    return {"itens": itens, "ok": sum(1 for i in itens if i["estado"] == "ok"), "total": len(itens)}
+    return {"itens": itens, "ok": sum(1 for i in itens if i["estado"] in ("ok", "perto")), "total": len(itens)}
 
 
 def _patrimonio(book: analytics.Book, p: Periodo) -> dict[str, Any] | None:
