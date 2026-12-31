@@ -215,6 +215,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--id", type=int, nargs="+", required=True)
     p.add_argument("--ignorado", choices=["sim", "nao"])
     p.add_argument("--fora-do-resultado", choices=["sim", "nao"])
+    p = cmd(g, "ligar-reembolso", lambda a: op.gastos_ligar_reembolso(a.reembolso, a.compra, autor=a.autor),
+            help="liga uma entrada à compra que ela devolve: só a diferença conta como gasto")
+    p.add_argument("--reembolso", type=int, required=True)
+    p.add_argument("--compra", type=int, required=True)
+    p.add_argument("--autor", default="agente")
+    p = cmd(g, "desligar-reembolso", lambda a: op.gastos_desligar_reembolso(a.reembolso, a.compra),
+            help="desfaz a ligação entre reembolso e compra")
+    p.add_argument("--reembolso", type=int, required=True)
+    p.add_argument("--compra", type=int, required=True)
     p = cmd(g, "exportar-csv", lambda a: op.gastos_exportar_csv(
         a.arquivo, a.categoria, a.busca, a.incluir_ignorados, member=_MEMBER),
         help="exporta lançamentos em CSV")

@@ -981,6 +981,16 @@
         delForm.hidden = d.isManual !== "1";
         $("[data-tx-delete-id]").value = d.tx;
       }
+      const refund = $("[data-tx-refund-section]");
+      if (refund) {
+        refund.hidden = !d.refund;
+        const linked = Boolean(d.refundText);
+        $("[data-tx-refund-text]").textContent = d.refundText || (d.refund === "in"
+          ? "Alguém devolveu parte de uma compra? Ligue a entrada à compra, e ela deixa de contar como receita."
+          : "Recebeu parte deste valor de volta? Ligue a entrada, e só a sua parte conta como gasto.");
+        $("[data-tx-refund-label]").textContent = linked ? "Ver ou mudar" : d.refund === "in" ? "Ligar a uma compra" : "Ligar um reembolso";
+        $("[data-tx-refund-link]").href = "/contas/lancamentos/" + d.tx + "/reembolso?voltar=" + encodeURIComponent(refund.dataset.back);
+      }
       renderAttachments(d.tx, d.attachments);
       dialog.showModal();
       history.replaceState(null, "", "#tx-" + d.tx);

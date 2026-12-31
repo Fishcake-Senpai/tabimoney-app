@@ -86,7 +86,7 @@
         {% for t in d.biggest %}
         <div class="row">
           <span class="row-main"><span class="row-title">{{ t.description|tx_title }}</span><span class="row-sub">{{ t.transaction_date|date_br }} · {{ t.account_name }}</span></span>
-          <span class="row-end"><b class="money">{{ (-t.amount_cents)|brl }}</b>{% if t.original_currency %}<small>{{ t.original_amount_cents|foreign_money(t.original_currency) }}</small>{% endif %}</span>
+          <span class="row-end"><b class="money">{{ (-t.net_cents)|brl }}</b>{% if t.original_currency %}<small>{{ t.original_amount_cents|foreign_money(t.original_currency) }}</small>{% endif %}</span>
         </div>
         {% endfor %}
       </div>

@@ -50,6 +50,7 @@ EQUIVALENTE_CLI: dict[str, str] = {
     "gastos_criar_categoria": "gastos criar-categoria", "gastos_excluir_categoria": "gastos excluir-categoria",
     "gastos_restaurar_categoria": "gastos restaurar-categoria", "relatorio_exportar": "relatorio exportar",
     "gastos_criar_lancamento": "gastos criar-lancamento", "gastos_editar_lancamento": "gastos editar-lancamento",
+    "gastos_ligar_reembolso": "gastos ligar-reembolso", "gastos_desligar_reembolso": "gastos desligar-reembolso",
     "gastos_ignorar": "gastos ignorar", "gastos_exportar_csv": "gastos exportar-csv",
     "importacao_desfazer": "importacao desfazer ID", "pendencia_dispensar": "pendencia dispensar TIPO CHAVE",
     "contas_fixas_listar": "contas-fixas listar", "contas_fixas_salvar": "contas-fixas salvar",
@@ -413,6 +414,22 @@ def registrar(server: MCPServer, sessao: Sessao) -> None:  # noqa: C901 - uma li
     ) -> CallToolResult:
         """Marca ou desmarca lançamentos como ignorados ou fora do resultado."""
         return sessao.rodar(ctx, ESCRITA, lambda: op.gastos_ignorar(ids, ignorado, fora_do_resultado))
+
+    @tool(ESCRITA, "Ligar reembolso à compra")
+    def gastos_ligar_reembolso(
+        reembolso_id: Annotated[int, Field(description="id da entrada (valor positivo) em gastos_listar.")],
+        compra_id: Annotated[int, Field(description="id da saída (valor negativo) que foi devolvida, inteira ou em parte.")],
+        ctx: Context,
+    ) -> CallToolResult:
+        """Liga uma entrada à compra que ela devolve: pagou 200 e recebeu 150, o gasto conta como 50 e a entrada deixa de
+        ser receita. Uma compra aceita vários reembolsos, e o que sobra de um reembolso pode ir para outra compra.
+        gastos_desligar_reembolso desfaz."""
+        return sessao.rodar(ctx, ESCRITA, lambda: op.gastos_ligar_reembolso(reembolso_id, compra_id, sessao.autor(ctx)))
+
+    @tool(ESCRITA, "Desligar reembolso da compra")
+    def gastos_desligar_reembolso(reembolso_id: int, compra_id: int, ctx: Context) -> CallToolResult:
+        """Desfaz a ligação entre um reembolso e uma compra: os dois voltam a contar pelo valor cheio."""
+        return sessao.rodar(ctx, ESCRITA, lambda: op.gastos_desligar_reembolso(reembolso_id, compra_id))
 
     @tool(ESCRITA, "Exportar lançamentos em CSV")
     def gastos_exportar_csv(

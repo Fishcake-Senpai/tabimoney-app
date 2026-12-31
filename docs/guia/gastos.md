@@ -51,6 +51,17 @@ Marcar **Usar sempre** cria a regra ali mesmo. As regras e as categorias própri
 Categorias internas — *Investimentos*, *Pagamento de fatura*, *Transferência própria* e *Transferência entre
 titulares* — não contam como receita nem como despesa.
 
+## Reembolso ligado à compra
+
+Pagou R$ 200 no jantar e recebeu R$ 150 dos amigos? Em **Lançamentos**, clique na compra ou no Pix que voltou e use
+**Ligar um reembolso** (ou **Ligar a uma compra**). O gasto passa a contar como R$ 50, e o Pix deixa de ser receita.
+
+- O desconto entra no mês e na categoria da compra, mesmo que o dinheiro volte em outro mês. Gastos, orçamento,
+  relatório e as deduções do Imposto de Renda usam o valor já descontado.
+- Uma compra aceita vários reembolsos. Se o reembolso for maior que a compra, o que sobra pode ser ligado a outra;
+  sem outra ligação, a sobra conta como antes.
+- O extrato e o saldo das contas não mudam. **Desligar** desfaz a ligação.
+
 ## Contas fixas
 
 Em **Gastos › Planejamento › Contas fixas**, cadastre despesas ou receitas recorrentes (semanal, quinzenal, mensal, trimestral ou anual), com ajuste opcional para o próximo dia útil no fim de semana.
@@ -62,7 +73,8 @@ Para contas que mudam de valor, como luz e água, marque **O valor varia todo m�
 ## O que entra como receita
 
 Receitas são entradas em conta com categoria **Salário**, **Proventos**, **Pix e transferências** ou **Outros**.
-Qualquer outra entrada, como estorno no cartão, abate a despesa da categoria.
+Qualquer outra entrada, como estorno no cartão, abate a despesa da categoria. Uma entrada
+[ligada a uma compra](#reembolso-ligado-à-compra) abate aquela compra e não conta como receita.
 
 Compra e venda de ações, aplicações, resgates e previdência são *Investimentos* mesmo quando a origem as rotula como
 compra. O dinheiro que apenas mudou de conta não vira receita nem despesa.
