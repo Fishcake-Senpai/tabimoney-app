@@ -241,6 +241,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("tipo", choices=["transfer_orphan", "position", "bank"])
     p.add_argument("chave")
 
+    cmd(groups, "proximos-dias", lambda a: op.proximos_dias(member=_MEMBER), help="saldo livre até o salário e o que vai sair em 60 dias")
+
     g = groups.add_parser("contas-fixas", help="contas fixas com baixa automática").add_subparsers(dest="acao", required=True)
     p = cmd(g, "listar", lambda a: op.contas_fixas_listar(a.mes, member=_MEMBER), help="lista contas fixas e agenda do mês")
     p.add_argument("--mes")

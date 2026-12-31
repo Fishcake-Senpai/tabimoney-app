@@ -12,7 +12,19 @@
   {% if attention %}
   <div class="inbox">
     {% for item in attention %}
+    {% if item.rise_id %}
+    <div class="inbox-item tone-{{ item.tone }}"><span class="avatar">{{ icon(item.icon, "i-sm") }}</span><span class="inbox-text"><b>{{ item.title }}</b><small>{{ item.sub }}</small></span>
+      <form method="post" action="/contas/proximos/ciente">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="rise_id" value="{{ item.rise_id }}">
+        <input type="hidden" name="back" value="/revisar">
+        <button class="btn btn-sm" type="submit">Está certo</button>
+      </form>
+      <a class="btn btn-sm" href="{{ item.charges }}">Ver cobranças</a>
+    </div>
+    {% else %}
     <a class="inbox-item tone-{{ item.tone }}" href="{{ item.href }}"><span class="avatar">{{ icon(item.icon, "i-sm") }}</span><span class="inbox-text"><b>{{ item.title }}</b>{% if item.sub %}<small>{{ item.sub }}</small>{% endif %}</span>{{ icon("chevron-right", "i-sm go") }}</a>
+    {% endif %}
     {% endfor %}
   </div>
   {% else %}{{ empty("check", "Nada pede sua atenção agora.") }}{% endif %}

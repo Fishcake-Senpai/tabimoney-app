@@ -213,6 +213,25 @@ def month_long(value: str, today: date | None = None) -> str:
     return name if year == (today or date.today()).year else f"{name} de {year}"
 
 
+def day_month(value: str) -> str:
+    """'29 de janeiro', '1º de fevereiro'."""
+    day = date.fromisoformat(str(value)[:10])
+    return f"{'1º' if day.day == 1 else day.day} de {MONTHS_LONG[day.month - 1]}"
+
+
+def day_ahead(value: str, today: date | None = None) -> str:
+    """Cabeçalho de um dia que ainda vem: 'Hoje', 'Amanhã' ou 'segunda, 11 de janeiro'."""
+    day, today = date.fromisoformat(str(value)[:10]), today or date.today()
+    names = ("segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo")
+    return {0: "Hoje", 1: "Amanhã"}.get((day - today).days, f"{names[day.weekday()]}, {day_month(value)}")
+
+
+def price(cents: int, currency: str = "BRL") -> str:
+    """Preço na moeda em que é cobrado."""
+    text = brl(cents)
+    return text if currency == "BRL" else text.replace("R$", {"USD": "US$", "EUR": "€", "GBP": "£"}.get(currency, currency))
+
+
 def day_label(value: str | None, today: date | None = None) -> str:
     """Cabeçalho de grupo de lançamentos: 'Hoje', 'Ontem', 'seg, 28/09' ou '28/09/2025' em outro ano."""
     if not value:

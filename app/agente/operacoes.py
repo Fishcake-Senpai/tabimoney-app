@@ -12,7 +12,7 @@ from typing import Any, Callable
 
 from app import db
 from app.services import (analytics, budgets, fundamentals, household, investor_profile, patrimonio, recommendations,
-                          recurring, refunds, relatorio, spending, targets, transactions as tx_service)
+                          recurring, refunds, relatorio, spending, targets, transactions as tx_service, upcoming)
 from app.services.pension import parse_amount
 
 # erros que viram {"erro": ...} na CLI e mensagem de erro no MCP
@@ -875,6 +875,25 @@ def contas_fixas_listar(mes: str | None = None, member: int | None = None) -> di
             }
             for r in recurring.list_recurring(member=member)
         ],
+    }
+
+
+def proximos_dias(member: int | None = None) -> dict[str, Any]:
+    """Quanto do saldo está livre até o próximo salário e tudo o que está previsto em 60 dias."""
+    f = upcoming.forecast(member)
+    return {
+        "hoje": f["today"], "saldo_em_conta": _money(f["cash"]), "tem_saldo": f["has_accounts"],
+        "proximo_salario": f["salary"], "ate": f["until"], "dias": f["days_left"],
+        "vai_sair": _money(f["out"]), "livre": _money(f["free"]), "livre_por_dia": _money(f["per_day"]),
+        "menor_saldo_em": f["lowest_date"], "fica_negativo_em": f["negative_date"],
+        "observacao": "Livre não desconta o gasto do dia a dia. Faturas abertas trazem só o que já é certo.",
+        "previsto": [{"data": e["date"], "tipo": e["kind"], "descricao": e["title"], "detalhe": e["sub"], "valor": _money(e["cents"])}
+                     for e in f["events"]],
+        "cartoes_sem_vencimento": f["cards_without_due"],
+        "assinaturas": [{"nome": s["name"], "conta": s["account_name"], "dia": s["day"], "valor": _money(s["amount"])}
+                        for s in f["subscriptions"]],
+        "aumentos_de_preco": [{"nome": r["name"], "conta": r["account_name"], "moeda": r["currency"], "antes": _money(r["old"]),
+                               "agora": _money(r["new"]), "desde": r["since"], "a_mais_por_ano": _money(r["yearly"])} for r in f["rises"]],
     }
 
 

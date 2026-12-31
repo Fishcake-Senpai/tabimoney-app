@@ -49,11 +49,14 @@
         {{ ranges("12M", ("1M", "3M", "12M", "24M", "36M", "ALL")) }}
       </div>
     </div>
-    <div class="chart" data-chart="net-worth" data-height="240"></div>
+    <div class="chart" data-chart="net-worth" data-height="{{ 345 if ahead.has_accounts and patrimonio_summary and patrimonio_summary.count else 240 }}"></div>
     {% if history_coverage %}<p class="footnote">Histórico do patrimônio disponível desde {{ history_coverage|date_br }}. Antes disso, faltam os extratos das contas; os investimentos têm seu próprio histórico.</p>{% endif %}
   </article>
 
   <div class="span-4 stack">
+    {% if ahead.has_accounts %}
+    {% call stat("Livre até o salário" if ahead.salary else "Livre em 30 dias", ahead.free|brl_whole, icon_name="calendar-clock", href="/contas/proximos", value_tone="down" if ahead.free < 0 else "") %}{{ ahead.payments|plural("pagamento", "pagamentos") }} até {{ ahead.until|day_month }}{% endcall %}
+    {% endif %}
     {% if budget["items"] %}
     {% set over = budget.total_spent > budget.total_limit %}
     {% call stat("Gastos do mês", budget.total_spent|brl_whole ~ "", icon_name="wallet", href="/contas") %}{% if over %}<span class="down">Passou {{ (budget.total_spent - budget.total_limit)|brl_whole }} do orçamento</span>{% elif budget.per_day is not none %}Cabe <span class="money">{{ budget.per_day|brl_whole }}</span> por dia até o fim do mês{% else %}de {{ budget.total_limit|brl_whole }}{% endif %}{% endcall %}

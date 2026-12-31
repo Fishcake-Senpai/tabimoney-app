@@ -24,6 +24,7 @@ class PluggyData:
     item: dict[str, Any]
     accounts: list[dict[str, Any]] = field(default_factory=list)
     transactions_by_account: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
+    bills_by_account: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
     investments: list[dict[str, Any]] = field(default_factory=list)
     investment_transactions: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
     errors: list[str] = field(default_factory=list)
@@ -157,6 +158,12 @@ class PluggyClient:
                 result.transactions_by_account[account_id] = self._transaction_pages(account_id)
             except PluggyError as exc:
                 result.errors.append(f"Movimentações de uma conta não foram carregadas: {exc}")
+            if str(account.get("type") or "").upper() == "CREDIT":
+                # nem todo banco informa as faturas; sem elas, o app calcula pelos lançamentos
+                try:
+                    result.bills_by_account[account_id] = self._page_list("/bills", {"accountId": account_id})
+                except PluggyError:
+                    pass
 
         try:
             investments = self._page_list("/investments", {"itemId": normalized_item_id})

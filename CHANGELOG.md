@@ -12,6 +12,9 @@ base (sempre por migração automática) e o contrato da CLI.
 ## [Não lançado]
 
 ### Adicionado
+- **Próximos dias**, em Gastos: quanto do saldo está livre até o próximo salário e quanto isso dá por dia, com faturas, parcelas, contas fixas, o que costuma sair todo mês, DARF e salário esperado, dia a dia. O Início mostra o resumo, e Revisar avisa quando o saldo não vai dar. Também no MCP (`proximos_dias`) e na CLI (`proximos-dias`).
+- **Aviso de assinatura que subiu de preço**, em Próximos dias e em Revisar, com quanto custa a mais por ano. **Está certo** aceita o preço novo.
+- **Faturas do cartão pelo Open Finance**: vencimento, fechamento e valor, nos bancos que informam. Nos outros, o vencimento é estimado pelos pagamentos e pode ser acertado em Próximos dias.
 - **Reembolso ligado à compra**: em Lançamentos, ligue o Pix ou estorno que voltou à compra. Pagou R$ 200 e recebeu R$ 150, o gasto conta como R$ 50 no mês e na categoria da compra, e a entrada deixa de ser receita. Vale para gastos, orçamento, relatório, CSV (coluna **Valor após reembolso**) e deduções do Imposto de Renda. Também no MCP (`gastos_ligar_reembolso` e `gastos_desligar_reembolso`) e na CLI.
 - **Backup que abre em outro computador**: com a **senha do backup** (Configurações › Dados e backup), a cópia sai em `.tabimoney`, leva os comprovantes e restaura em qualquer computador com o Tabimoney.
 - **Backup semanal** automático, com as últimas 8 cópias. Com a senha criada, dá para escolher a pasta, como um disco externo ou a nuvem.

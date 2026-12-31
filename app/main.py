@@ -27,13 +27,14 @@ from app.security import delete_secret, get_secret, save_secret, vault_name
 from app import __version__
 from app.services import (
     analytics, atualizador, budgets, conexoes, copias, fundamentals, household, investor_profile, patrimonio, pension,
-    recommendations, recurring, refunds, relatorio, spending, targets, transactions as tx_service, updates,
+    recommendations, recurring, refunds, relatorio, spending, targets, transactions as tx_service, upcoming, updates,
 )
 from app.services.categories import CATEGORY_ICON_CHOICES, INCOME_CATEGORIES, INTERNAL_CATEGORIES, category_icon
 from app.services.markdown import render as render_markdown
 from app.services.formatting import (
-    ago, brl, brl_compact, brl_hero, brl_signed, brl_whole, date_br, day_label, foreign_money, indicator, long_date,
-    metric_value, month_label, month_long, multiple, number, pct, plural, quantity, tone, tx_title,
+    ago, brl, brl_compact, brl_hero, brl_signed, brl_whole, date_br, day_ahead, day_label, day_month, foreign_money, indicator, long_date,
+    metric_value, month_label, month_long, multiple, number, pct, plural, price, quantity, tone,
+    tx_title,
 )
 from app.services.importers import import_ofx, import_positions_csv, import_quotes_csv, normalize_ticker
 from app.services.ir import declaracao as ir_declaracao, estimador as ir_estimador, parametros as ir_parametros
@@ -214,6 +215,17 @@ templates.env.filters["brl_hero"] = brl_hero
 templates.env.filters["plural"] = plural
 templates.env.filters["day_label"] = day_label
 templates.env.filters["ago"] = ago
+templates.env.filters["day_ahead"] = day_ahead
+templates.env.filters["day_month"] = day_month
+templates.env.filters["price"] = price
+
+
+def _charges_url(name: str) -> str:
+    """Lançamentos de um estabelecimento, em todo o histórico."""
+    return "/contas/lancamentos?" + urlencode({"busca": name})
+
+
+templates.env.filters["charges_url"] = _charges_url
 templates.env.filters["tx_title"] = tx_title
 templates.env.filters["refund_summary"] = refunds.summary
 templates.env.filters["month_long"] = month_long
@@ -492,7 +504,7 @@ def overview(request: Request):
     return _page(
         request, "overview.html", summary=summary, kpis=kpis, budget=budget,
         patrimonio_summary=patrimonio_summary,
-        display_name=db.get_setting("display_name"), attention=_inbox(member)["items"],
+        ahead=upcoming.forecast(member), display_name=db.get_setting("display_name"), attention=_inbox(member)["items"],
         recent=[t for t in transactions if t["category"] not in INTERNAL_CATEGORIES][:6],
         chart_series=[{k: p[k] for k in ("d", "eq", "fi", "pv", "cash", "debt", "nw")} for p in series],
         history_coverage=series[0]["d"] if series and full_series and full_series[0]["d"] < series[0]["d"] else None,
@@ -512,6 +524,19 @@ def _attention(budget: dict, kpis: dict, member: int | None = None) -> list[dict
         items.insert(0, {"icon": "calendar-clock", "tone": "down", "href": f"/contas/fixas?mes={late[0]['due_date'][:7]}",
                          "count": len(late), "title": plural(len(late), "conta fixa atrasada", "contas fixas atrasadas"),
                          "sub": ", ".join(names[:3]) + (" e outras" if len(names) > 3 else "")})
+    ahead = upcoming.forecast(member)
+    if ahead["has_accounts"] and ahead["negative_date"]:
+        short = ahead["free"] < 0
+        items.insert(0, {"icon": "calendar-clock", "tone": "down", "href": "/contas/proximos",
+                         "title": f"Vão faltar {brl_whole(-ahead['free'])} " + ("antes do salário" if ahead["salary"] else "nos próximos 30 dias")
+                         if short else f"O saldo fica negativo em {day_month(ahead['negative_date'])}",
+                         "sub": f"O saldo fica negativo em {day_month(ahead['negative_date'])}" if short
+                         else "O próximo salário não cobre tudo o que vence depois dele"})
+    for rise in ahead["rises"]:
+        items.append({"icon": "trending-up", "tone": "warn", "href": "/contas/proximos#aumentos", "rise_id": rise["id"],
+                      "charges": _charges_url(rise["name"]),
+                      "title": f"{rise['name']} subiu de {price(rise['old'], rise['currency'])} para {price(rise['new'], rise['currency'])}",
+                      "sub": f"Desde {day_month(rise['since'])}. São {price(rise['yearly'], rise['currency'])} a mais por ano."})
     if budget["items"] and budget["at_risk"]:
         items.append({"icon": "wallet", "tone": "warn", "href": "/contas/orcamento", "count": budget["at_risk"],
                       "title": plural(budget["at_risk"], "meta de gasto", "metas de gasto") + " em risco",
@@ -1583,6 +1608,50 @@ def delete_attachment(
     except ValueError as exc:
         _flash(request, "error", str(exc))
     return _redirect(request, _local_path(back, "/contas/lancamentos"))
+
+
+@app.get("/contas/proximos", response_class=HTMLResponse)
+def upcoming_page(request: Request, dias: str = "30"):
+    """Gastos › Próximos dias: quanto do saldo está livre até o salário e o que ainda vai sair."""
+    member = _member(request)
+    recurring.match_recurring()  # o que já caiu no extrato não pode aparecer como previsto
+    f = upcoming.forecast(member)
+    period = dias if dias in ("salario", "60") else "30"
+    last = {"salario": f["until"], "60": f["days"][-1]["d"]}.get(period) or f["days"][upcoming.HORIZONS[0]]["d"]
+    last = max(last, f["until"])
+    first_due = min((i["due"] for i in f["installments"]), default=None)
+    return _page(
+        request, "upcoming.html", f=f, period=period,
+        periods=[("salario", "Até o salário" if f["salary"] else "Até 30 dias"), ("30", "30 dias"), ("60", "60 dias")],
+        events=[e for e in f["events"] if e["date"] <= last], days=[d for d in f["days"] if d["d"] <= last],
+        next_installments=[i for i in f["installments"] if i["due"] == first_due or i["due"] <= last],
+    )
+
+
+@app.post("/contas/proximos/ciente")
+def acknowledge_rise_route(request: Request, csrf_token: str = Form(...), rise_id: str = Form(...), back: str = Form("/contas/proximos")):
+    _check_csrf(request, csrf_token)
+    try:
+        upcoming.acknowledge_rise(rise_id)
+        _flash(request, "success", "Certo, este preço passa a ser o normal. Se subir de novo, o app avisa.")
+    except ValueError as exc:
+        _flash(request, "error", str(exc))
+    return _redirect(request, _local_path(back, "/contas/proximos"))
+
+
+@app.post("/contas/proximos/cartao")
+def card_days_route(request: Request, csrf_token: str = Form(...), account_id: int = Form(...), due_day: str = Form(""),
+                    close_day: str = Form("")):
+    _check_csrf(request, csrf_token)
+    try:
+        for value in (due_day, close_day):
+            if value.strip() and not value.strip().isdigit():
+                raise ValueError("O dia precisa ser um número de 1 a 31.")
+        upcoming.set_card_days(account_id, int(due_day) if due_day.strip() else None, int(close_day) if close_day.strip() else None)
+        _flash(request, "success", "Vencimento do cartão salvo." if due_day.strip() else "O vencimento voltou ao automático.")
+    except ValueError as exc:
+        _flash(request, "error", str(exc))
+    return _redirect(request, "/contas/proximos#cartoes")
 
 
 @app.get("/contas/fixas", response_class=HTMLResponse)

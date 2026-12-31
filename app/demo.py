@@ -363,7 +363,8 @@ class _Seeder:
                 for day in (3, 11, 19, 26):
                     buy(2, m, day, "Uber *Trip", 1500, 4500, "Transporte")
                 buy(2, m, 14, "Posto Shell", 18000, 26000, "Transporte")
-                buy(2, m, 2, "Netflix.com", 5590, 5590, "Assinaturas")
+                netflix = 6290 if m <= 1 else 5590  # subiu há pouco: aparece em Próximos dias e em Revisar
+                buy(2, m, 2, "Netflix.com", netflix, netflix, "Assinaturas")
                 buy(2, m, 2, "Spotify", 2190, 2190, "Assinaturas")
                 dollars = 2000 + (m % 3) * 50
                 buy(2, m, 18, "Anthropic* Claude Pro", dollars * 56 // 10, dollars * 56 // 10, "Assinaturas",
@@ -425,6 +426,12 @@ class _Seeder:
                 for m in range(35, -1, -1):
                     due = -card_by_month.get((card, m + 1), 0)
                     when = _month_day(today, m, 10)
+                    if due > 0 and m < 12:
+                        vence = (today.replace(day=1) - timedelta(days=1)).replace(day=1) if m else today.replace(day=1)
+                        for _ in range(m - 1):
+                            vence = (vence - timedelta(days=1)).replace(day=1)
+                        con.execute("INSERT INTO card_bill(account_id, external_id, due_date, close_date, amount_cents) VALUES (?, ?, ?, ?, ?)",
+                                    (card, f"demo-{card}-{m}", vence.replace(day=10).isoformat(), (vence - timedelta(days=1)).isoformat(), due))
                     if due and when:
                         self.tx(con, bank, when, "Pagamento de fatura", -due, "Pagamento de fatura")
                         self.tx(con, card, when, "Pagamento recebido", due, "Pagamento de fatura")

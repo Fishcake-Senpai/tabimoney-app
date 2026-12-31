@@ -153,7 +153,7 @@
 
 {% macro gastos_tabs(current) -%}
 {% set em_plano = current in ("orcamento", "fixas") %}
-{{ tabs([("/contas", "Resumo", "resumo"), ("/contas/lancamentos", "Lançamentos", "lancamentos"), ("/contas/orcamento", "Planejamento", "planejamento")],
+{{ tabs([("/contas", "Resumo", "resumo"), ("/contas/proximos", "Próximos dias", "proximos"), ("/contas/lancamentos", "Lançamentos", "lancamentos"), ("/contas/orcamento", "Planejamento", "planejamento")],
         "planejamento" if em_plano else current, "Gastos") }}
 {% if em_plano %}{{ subtabs([("/contas/orcamento", "Orçamento", "orcamento"), ("/contas/fixas", "Contas fixas", "fixas")], current, "Planejamento") }}{% endif %}
 {%- endmacro %}
