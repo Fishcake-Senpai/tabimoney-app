@@ -168,12 +168,13 @@ def registrar(server: MCPServer, sessao: Sessao) -> None:  # noqa: C901 - uma li
 
     @tool(LEITURA, "Situação do Tabimoney")
     def status(ctx: Context) -> CallToolResult:
-        """Versão do app, se é a demonstração, titulares e quando cada fonte (Open Finance, cotações, CVM) foi
-        atualizada. Bom primeiro passo; para saber o que fazer, chame `roteiro`."""
+        """Versão do app, se é a demonstração, titulares, quando cada fonte (Open Finance, cotações, CVM) foi
+        atualizada e avisos dos bancos conectados. Bom primeiro passo; para saber o que fazer, chame `roteiro`."""
         def trabalho():
             return {"app": "Tabimoney", "versao": __version__, "demonstracao": sessao.demo,
                     "titulares": [m["name"] for m in household.members()],
                     "ultimas_atualizacoes": op.ultimas_atualizacoes(),
+                    "avisos_conexao": op.avisos_conexao(),
                     "roteiros": list(ROTEIROS), "unidades": "reais; percentuais como fração (0.15 = 15%)"}
         return sessao.rodar(ctx, LEITURA, trabalho)
 

@@ -99,9 +99,11 @@
         {% for c in connections %}
         {% set ok = c.id_status == "Configurada" and c.secret_status == "Configurada" %}
         <div class="set-row">
-          <div class="set-label"><b>{{ c.label }}</b><small>{% for i in c["items"] %}{{ i.institution or "item " ~ i.item_id[:8] }}{% if members|length > 1 %} ({{ i.member_name }}){% endif %}{% if not loop.last %}, {% endif %}{% else %}Nenhum banco ainda{% endfor %}</small></div>
+          <div class="set-label"><b>{{ c.label }}</b><small>{% for i in c["items"] %}{{ i.institution or "item " ~ i.item_id[:8] }}{% if members|length > 1 %} ({{ i.member_name }}){% endif %}{% if not loop.last %}, {% endif %}{% else %}Nenhum banco ainda{% endfor %}</small>
+            {% for i in c["items"] if health[i.item_id].problem %}<small class="warn">{{ health[i.item_id].problem.title }}. {{ health[i.item_id].problem.sub }}</small>{% endfor %}</div>
           <div class="set-actions">
-            {% if ok %}<span class="badge badge-ok">Conectada</span>{% else %}<span class="badge badge-warn">Sem credenciais</span>{% endif %}
+            {% set trouble = c["items"]|selectattr("item_id", "in", health.values()|selectattr("problem")|map(attribute="item_id")|list)|list %}
+            {% if ok and trouble %}<span class="badge badge-warn">Com aviso</span>{% elif ok %}<span class="badge badge-ok">Conectada</span>{% else %}<span class="badge badge-warn">Sem credenciais</span>{% endif %}
             <button class="btn btn-sm" type="button" data-dialog="dlg-pluggy-{{ c.id }}" aria-label="Editar conexão {{ c.label }}">Editar</button>
           </div>
           {% call modal("pluggy-" ~ c.id, c.label) %}
@@ -127,7 +129,7 @@
             <form method="post" action="/configuracoes/pluggy/item" class="item-row">
               <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
               <input type="hidden" name="item_id" value="{{ i.item_id }}">
-              <span class="item-name">{{ i.institution or "Item" }}<small>item {{ i.item_id[:8] }}…</small></span>
+              <span class="item-name">{{ i.institution or "Item" }}<small>{% if health[i.item_id].ok_at %}sincronizado {{ health[i.item_id].ok_at|ago }}{% else %}item {{ i.item_id[:8] }}…{% endif %}</small></span>
               <select name="member_id" aria-label="Titular de {{ i.institution or i.item_id[:8] }}">{% for m in members %}<option value="{{ m.id }}"{% if m.id == i.member_id %} selected{% endif %}>{{ m.name }}</option>{% endfor %}</select>
               <label class="check"><input type="checkbox" name="remove"> Parar</label>
               <button class="btn btn-sm" type="submit">Salvar</button>
@@ -146,6 +148,17 @@
         </div>
         {% endfor %}
         <button class="set-add" type="button" data-dialog="dlg-pluggy-nova">{{ icon("plus", "i-sm") }}Nova conexão</button>
+      </div>
+      <div class="set-group">
+        <form class="set-row" method="post" action="/configuracoes">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="secao" value="bancos">
+          <label class="set-label" for="pluggy_auto"><b>Sincronizar os bancos todo dia</b><small>Logo depois de abrir o app, uma vez por dia. Se um banco falhar, o aviso aparece em Revisar</small></label>
+          <div class="set-actions">
+            <input class="switch" type="checkbox" id="pluggy_auto" name="pluggy_auto" data-autosubmit {% if pluggy_auto %}checked{% endif %}>
+            <noscript><button class="btn btn-sm" type="submit">Salvar</button></noscript>
+          </div>
+        </form>
       </div>
       {% call modal("pluggy-nova", "Nova conexão") %}
       <form method="post" action="/configuracoes/pluggy" class="form-grid">
@@ -461,26 +474,72 @@
     <section class="set-section" id="dados" aria-labelledby="dad-t">
       <div class="set-head">
         <h2 id="dad-t">Dados e backup</h2>
-        {% call hint("dados", "Onde ficam os dados") %}<p>Tudo fica neste computador, num arquivo SQLite criptografado. A chave fica no cofre do sistema e não entra no backup.</p>{% endcall %}
+        {% call hint("dados", "Onde ficam os dados") %}<p>Tudo fica neste computador, num arquivo criptografado. A chave dele fica no cofre do sistema e não sai daqui.</p>
+        <p>Com a senha do backup, a cópia abre em qualquer computador com o Tabimoney e leva os comprovantes. As chaves da Pluggy e da brapi não vão junto: no computador novo, cole de novo em Open Finance e Mercado.</p>{% endcall %}
       </div>
       <div class="set-group">
+        <div class="set-row">
+          <div class="set-row-main"><span class="row-icon">{{ icon("key-round") }}</span><div class="set-label"><b>Senha do backup</b><small>{% if copies.has_password %}Os backups abrem em outro computador com esta senha{% else %}Sem ela, os backups só abrem neste computador{% endif %}</small></div></div>
+          <div class="set-actions">
+            {% if copies.has_password %}<span class="badge badge-ok">Definida</span>{% else %}<span class="badge badge-warn">Sem senha</span>{% endif %}
+            <button class="btn btn-sm" type="button" data-dialog="dlg-senha-backup">{% if copies.has_password %}Trocar{% else %}Criar senha{% endif %}</button>
+          </div>
+        </div>
+        <form class="set-row" method="post" action="/configuracoes">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="secao" value="semanal">
+          <div class="set-row-main"><span class="row-icon">{{ icon("history") }}</span><label class="set-label" for="backup_auto"><b>Backup semanal</b><small>Com o app aberto, guardando as últimas {{ copies.keep }} cópias. {% if copies.last %}Último {{ copies.last|ago }}{% else %}Nenhum ainda{% endif %}</small>{% if copies.error and copies.enabled %}<small class="warn">{{ copies.error }}</small>{% endif %}</label></div>
+          <div class="set-actions">
+            <input class="switch" type="checkbox" id="backup_auto" name="backup_auto" data-autosubmit {% if copies.enabled %}checked{% endif %}>
+            <noscript><button class="btn btn-sm" type="submit">Salvar</button></noscript>
+          </div>
+        </form>
+        <div class="set-row">
+          <div class="set-row-main"><span class="row-icon">{{ icon("folder-open") }}</span><div class="set-label"><b>Pasta do backup semanal</b><small><code>{{ copies.folder }}</code></small></div></div>
+          <div class="set-actions">
+            <form method="post" action="/backup/agora" data-busy="Salvando…">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button class="btn btn-ghost btn-sm" type="submit">Fazer agora</button>
+            </form>
+            <button class="btn btn-sm" type="button" data-dialog="dlg-pasta-backup">Escolher pasta</button>
+          </div>
+        </div>
         <form class="set-row" method="post" action="/backup">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-          <div class="set-row-main"><span class="row-icon">{{ icon("download") }}</span><div class="set-label"><b>Baixar backup</b><small>Backup criptografado do banco (.sqlite3)</small></div></div>
+          <div class="set-row-main"><span class="row-icon">{{ icon("download") }}</span><div class="set-label"><b>Baixar backup</b><small>{% if copies.has_password %}Com a sua senha e os comprovantes (.tabimoney){% else %}Criptografado, só abre neste computador (.sqlite3){% endif %}</small></div></div>
           <div class="set-actions"><button class="btn btn-sm" type="submit">Baixar</button></div>
         </form>
         <div class="set-row">
-          <div class="set-row-main"><span class="row-icon">{{ icon("upload") }}</span><div class="set-label"><b>Restaurar um backup</b><small>Backup criptografado ou antigo em texto claro; uma cópia preventiva é salva antes</small></div></div>
+          <div class="set-row-main"><span class="row-icon">{{ icon("upload") }}</span><div class="set-label"><b>Restaurar um backup</b><small>Deste ou de outro computador; uma cópia dos dados atuais é salva antes</small></div></div>
           <div class="set-actions"><button class="btn btn-sm" type="button" data-dialog="dlg-restaurar">Restaurar</button></div>
         </div>
         <div class="set-row">
           <div class="set-row-main"><span class="row-icon">{{ icon("folder-open") }}</span><div class="set-label"><b>Banco de dados</b><small><code>{{ database_path }}</code></small></div></div>
         </div>
       </div>
+      {% call modal("senha-backup", "Senha do backup") %}
+      <form method="post" action="/backup/senha" class="form-grid">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <p class="modal-note">Anote em um lugar fora deste computador. Ninguém consegue recuperar esta senha, e sem ela o backup não abre em outra máquina.{% if copies.has_password %} Os backups já feitos continuam com a senha anterior.{% endif %}</p>
+        <label class="field">Senha<input name="password" type="password" minlength="{{ copies.min_password }}" required autocomplete="new-password" placeholder="Pelo menos {{ copies.min_password }} caracteres"></label>
+        <label class="field">Repita a senha<input name="repeat" type="password" minlength="{{ copies.min_password }}" required autocomplete="new-password"></label>
+        <div class="modal-actions"><button class="btn btn-primary btn-sm" type="submit">Salvar senha</button></div>
+      </form>
+      {% endcall %}
+      {% call modal("pasta-backup", "Pasta do backup semanal") %}
+      <form method="post" action="/backup/pasta" class="form-grid">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <p class="modal-note">Uma pasta na nuvem ou um disco externo protege os dados se este computador se perder.{% if not copies.has_password %} Crie antes a senha do backup.{% endif %}</p>
+        <label class="field">Caminho da pasta<input name="folder" value="{{ copies.chosen_folder }}" list="backup-folders" autocomplete="off" spellcheck="false" placeholder="Em branco usa a pasta do app"></label>
+        <datalist id="backup-folders">{% for f in copies.suggestions %}<option value="{{ f }}">{% endfor %}</datalist>
+        <div class="modal-actions"><button class="btn btn-primary btn-sm" type="submit">Salvar pasta</button></div>
+      </form>
+      {% endcall %}
       {% call modal("restaurar", "Restaurar um backup") %}
       <form method="post" action="/restaurar" enctype="multipart/form-data" class="form-grid">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <input type="file" name="file" accept=".sqlite3,.sqlite,.db" required aria-label="Arquivo de backup">
+        <input type="file" name="file" accept=".tabimoney,.sqlite3,.sqlite,.db" required aria-label="Arquivo de backup">
+        <label class="field">Senha do backup<input name="password" type="password" autocomplete="off" placeholder="Só se ele veio de outro computador"></label>
         <label class="check"><input type="checkbox" name="confirmed" required> Substituir os dados atuais</label>
         <div class="modal-actions"><button class="btn btn-danger btn-sm" type="submit">Validar e restaurar</button></div>
       </form>

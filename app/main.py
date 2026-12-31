@@ -16,6 +16,7 @@ from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from starlette.background import BackgroundTask
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.middleware.gzip import GZipMiddleware
 from starlette.middleware.sessions import SessionMiddleware
@@ -25,8 +26,8 @@ from app.mcp_server import instalar as mcp_instalar
 from app.security import delete_secret, get_secret, save_secret, vault_name
 from app import __version__
 from app.services import (
-    analytics, atualizador, budgets, fundamentals, household, investor_profile, patrimonio, pension, recommendations,
-    recurring, refunds, relatorio, spending, targets, transactions as tx_service, updates,
+    analytics, atualizador, budgets, conexoes, copias, fundamentals, household, investor_profile, patrimonio, pension,
+    recommendations, recurring, refunds, relatorio, spending, targets, transactions as tx_service, updates,
 )
 from app.services.categories import CATEGORY_ICON_CHOICES, INCOME_CATEGORIES, INTERNAL_CATEGORIES, category_icon
 from app.services.markdown import render as render_markdown
@@ -38,7 +39,7 @@ from app.services.importers import import_ofx, import_positions_csv, import_quot
 from app.services.ir import declaracao as ir_declaracao, estimador as ir_estimador, parametros as ir_parametros
 from app.services.ir import renda_variavel as ir_renda_variavel
 from app.services.smart_import import import_file
-from app.services.sync import SyncError, quote_scheduler, sync_daily_quotes, sync_pluggy
+from app.services.sync import SyncError, paused, quote_scheduler, sync_daily_quotes, sync_pluggy
 
 APP_DIR = Path(__file__).resolve().parent
 # TABIMONEY_PORTA só existe para os testes de navegador rodarem com o Tabimoney do dia a dia aberto.
@@ -502,6 +503,9 @@ def overview(request: Request):
 def _attention(budget: dict, kpis: dict, member: int | None = None) -> list[dict[str, object]]:
     """Bloco "Pede sua atenção" do Início e a lista de Revisar: as pendências e o que está fora do ritmo agora."""
     items = _pending_items()
+    if copy := copias.problem():
+        items.insert(0, {"icon": "database", "tone": "down", "href": "/configuracoes#dados", **copy})
+    items[:0] = [{"icon": "landmark", "href": "/configuracoes#open-finance", **p} for p in conexoes.problems()]
     late = recurring.overdue(member)
     if late:
         names = list(dict.fromkeys(i["description"] for i in late))
@@ -1925,10 +1929,12 @@ def settings_page(request: Request):
         id_key, secret_key = household.secret_names(connection["id"])
         connection["id_status"] = _secret_configured(id_key)
         connection["secret_status"] = _secret_configured(secret_key)
+    health = conexoes.overview()
     return _page(
         request, "settings.html",
         brapi_token_status=_secret_configured("brapi_token"),
-        connections=connections, members=household.members(),
+        connections=connections, members=household.members(), health=health,
+        pluggy_auto=conexoes.auto_enabled(), copies=copias.summary(),
         pluggy_accounts=db.rows(
             "SELECT a.institution, a.account_name, a.account_type, a.external_key, m.name AS member_name "
             "FROM financial_account a JOIN household_member m ON m.id = COALESCE(a.member_id, 1) "
@@ -2094,7 +2100,8 @@ def dismiss_update(request: Request, csrf_token: str = Form(...), version: str =
 
 
 # Cada seção de Configurações salva só o que é dela (secao); sem secao, salva tudo, como o formulário antigo.
-SETTINGS_SECTIONS = {"geral": "geral", "brapi": "mercado", "cotacoes": "mercado", "atualizacoes": "atualizacoes",
+SETTINGS_SECTIONS = {"geral": "geral", "brapi": "mercado", "cotacoes": "mercado", "bancos": "open-finance", "semanal": "dados",
+                     "atualizacoes": "atualizacoes",
                      "tema": "aparencia", "discreto": "aparencia"}
 
 
@@ -2105,6 +2112,8 @@ def save_settings(
     secao: str = Form(""),
     brapi_token: str = Form(""),
     daily_quotes: str = Form(""),
+    pluggy_auto: str = Form(""),
+    backup_auto: str = Form(""),
     update_check: str = Form(""),
     display_name: str = Form(""),
     remove_brapi: str = Form(""),
@@ -2124,6 +2133,10 @@ def save_settings(
         return _redirect(request, back)
     if every or secao == "cotacoes":
         db.set_setting("daily_quotes_enabled", "1" if daily_quotes == "on" else "0")
+    if secao == "bancos":
+        db.set_setting(conexoes.AUTO_KEY, "1" if pluggy_auto == "on" else "0")
+    if secao == "semanal":
+        db.set_setting(copias.KEY_ENABLED, "1" if backup_auto == "on" else "0")
     if every or secao == "atualizacoes":
         updates.set_enabled(update_check == "on")
     if every or secao == "geral":
@@ -2179,6 +2192,7 @@ def save_pluggy_connection(
             delete_secret(secret_key)
     except Exception:
         return _vault_error(request)
+    conexoes.retry_now(i["item_id"] for i in household.items() if i["connection_id"] == current)
     if result and result["ignored"]:
         _flash(request, "warning", "Ignorado por não ser um Item ID válido: " + ", ".join(result["ignored"][:5]) + ".")
     parts = ["Conexão salva."]
@@ -2465,8 +2479,73 @@ def download_backup(request: Request, csrf_token: str = Form(...)):
     _check_csrf(request, csrf_token)
     if blocked := _demo_blocked(request, "o backup", "/configuracoes#dados"):
         return blocked
-    path = db.create_backup()
-    return FileResponse(path, filename=path.name, media_type="application/vnd.sqlite3")
+    password = copias.saved_password()
+    if not password:
+        path = db.create_backup()
+        return FileResponse(path, filename=path.name, media_type="application/vnd.sqlite3")
+    name = copias.file_name()
+    try:
+        copias.default_folder().mkdir(parents=True, exist_ok=True)
+        path = copias.write_portable(copias.default_folder() / f"{secrets.token_hex(4)}-{name}", password)
+    except Exception:  # noqa: BLE001 - disco cheio, pasta sem permissão
+        logging.getLogger("tabimoney").exception("Falha ao gerar o backup com senha")
+        _flash(request, "error", "Não deu para gerar o backup. Confira o espaço em disco e tente de novo.")
+        return _redirect(request, "/configuracoes#dados")
+    # o arquivo é da pessoa: depois do download, a cópia de trabalho sai da pasta do app
+    return FileResponse(path, filename=name, media_type="application/octet-stream",
+                        background=BackgroundTask(path.unlink, missing_ok=True))
+
+
+@app.post("/backup/senha")
+def save_backup_password(request: Request, csrf_token: str = Form(...), password: str = Form(""),
+                         repeat: str = Form("")):
+    _check_csrf(request, csrf_token)
+    back = "/configuracoes#dados"
+    if blocked := _demo_blocked(request, "a senha do backup", back):
+        return blocked
+    if password != repeat:
+        _flash(request, "error", "As duas senhas não são iguais. Digite de novo.")
+        return _redirect(request, back)
+    changed = bool(copias.saved_password())
+    try:
+        copias.set_password(password)
+    except ValueError as exc:
+        _flash(request, "error", str(exc))
+        return _redirect(request, back)
+    except Exception:  # noqa: BLE001 - cofre indisponível
+        _flash(request, "error", f"Não foi possível acessar o {vault_name()}. A senha não foi salva.")
+        return _redirect(request, back)
+    _flash(request, "success", "Senha do backup salva. Anote em um lugar seguro: sem ela, o backup não abre em outro "
+           "computador." + (" Os backups antigos continuam com a senha anterior." if changed else ""))
+    return _redirect(request, back)
+
+
+@app.post("/backup/pasta")
+def save_backup_folder(request: Request, csrf_token: str = Form(...), folder: str = Form("")):
+    _check_csrf(request, csrf_token)
+    if blocked := _demo_blocked(request, "a pasta do backup", "/configuracoes#dados"):
+        return blocked
+    try:
+        chosen = copias.set_folder(folder)
+        _flash(request, "success", f"O backup semanal vai para {chosen or copias.default_folder()}.")
+    except ValueError as exc:
+        _flash(request, "error", str(exc))
+    return _redirect(request, "/configuracoes#dados")
+
+
+@app.post("/backup/agora")
+def run_weekly_backup(request: Request, csrf_token: str = Form(...)):
+    _check_csrf(request, csrf_token)
+    if blocked := _demo_blocked(request, "o backup", "/configuracoes#dados"):
+        return blocked
+    try:
+        _flash(request, "success", f"Backup salvo em {copias.run_weekly()}.")
+    except ValueError as exc:
+        _flash(request, "error", str(exc))
+    return _redirect(request, "/configuracoes#dados")
+
+
+MAX_RESTORE_BYTES = 2 * 1024 ** 3  # o backup com senha leva os comprovantes junto
 
 
 @app.post("/restaurar")
@@ -2474,6 +2553,7 @@ def restore_backup(
     request: Request,
     csrf_token: str = Form(...),
     confirmed: str = Form(""),
+    password: str = Form(""),
     file: UploadFile = File(...),
 ):
     _check_csrf(request, csrf_token)
@@ -2483,11 +2563,15 @@ def restore_backup(
         _flash(request, "error", "Marque a confirmação para substituir os dados atuais por um backup.")
         return _redirect(request, "/configuracoes#dados")
     try:
-        previous = db.restore_database(_read_upload(file, 250 * 1024 * 1024))
+        if (file.size or 0) > MAX_RESTORE_BYTES:
+            raise ValueError("O arquivo passa do limite de 2 GB.")
+        with paused():
+            previous = db.restore_database(file.file, password)
         _flash(request, "success", f"Backup restaurado. Cópia preventiva salva em {previous}.")
-    except ValueError as exc:
+    except (ValueError, SyncError) as exc:
         _flash(request, "error", str(exc))
     except Exception:
+        logging.getLogger("tabimoney").exception("Falha ao restaurar um backup")
         _flash(request, "error", "Não foi possível restaurar o arquivo; os dados atuais foram preservados.")
     return _redirect(request)
 

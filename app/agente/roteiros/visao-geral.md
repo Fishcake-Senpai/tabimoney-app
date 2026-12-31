@@ -35,7 +35,8 @@ investidor (`perfil_investidor`); sem ele, pergunte o horizonte e o objetivo ao 
 
 ## Mapa das ferramentas
 
-- `status`: versão, se é a demonstração, titulares e quando cada fonte foi atualizada. Bom primeiro passo.
+- `status`: versão, se é a demonstração, titulares e quando cada fonte foi atualizada. Bom primeiro passo. Se
+  `avisos_conexao` vier com itens, diga à pessoa quais bancos estão parados e o que fazer: os dados deles estão velhos.
 - `atualizar_dados`: backup + Open Finance + cotações/CDI + balanços da CVM. Pode levar minutos; se não terminar
   na hora, devolve `tarefa_id` para acompanhar com `tarefa_status`.
 - `titulares`: quem é quem na gestão a dois. Com mais de um titular, o parâmetro `titular` (nome) restringe

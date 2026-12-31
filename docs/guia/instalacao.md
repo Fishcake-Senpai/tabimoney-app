@@ -90,14 +90,30 @@ Nada disso vai para a nuvem. A pasta de dados contém:
 - `demo.sqlite3` — dados fictícios da demonstração, separados dos seus.
 
 A chave da base fica no cofre do sistema, não na pasta de dados. **Não apague essa entrada do cofre**: sem ela, a
-base e os backups criptografados não abrem. A migração de uma base antiga é automática na primeira abertura.
+base e os backups feitos sem senha não abrem. A migração de uma base antiga é automática na primeira abertura.
 
 ## Backup e restauração
 
-Em **Importações**, baixe um backup SQLite ou restaure um anterior. Os backups são criptografados; os antigos em
+Tudo fica em **Configurações › Dados e backup**.
+
+**Senha do backup.** Crie uma senha de pelo menos 10 caracteres e anote em um lugar fora do computador. Com ela, os
+backups (`.tabimoney`) abrem em qualquer computador com o Tabimoney e levam os comprovantes. Sem ela, os backups
+(`.sqlite3`) só abrem no computador em que foram feitos.
+
+**Backup semanal.** Vem ligado: com o app aberto, sai uma cópia por semana e ficam as últimas 8. Com a senha criada,
+você pode escolher a pasta, de preferência em um disco externo ou na nuvem. Se a cópia falhar, o aviso aparece em
+**Revisar**.
+
+**Mudar de computador.**
+
+1. No antigo, crie a senha e clique em **Baixar backup**.
+2. No novo, instale o Tabimoney, abra **Restaurar um backup**, escolha o arquivo e digite a senha.
+3. Cole de novo o Client ID e o Client Secret da Pluggy (e o token da brapi, se usar): eles não vão no backup.
+
+Os backups são criptografados; os antigos em
 texto claro são convertidos automaticamente na primeira abertura e também continuam aceitos na restauração, sendo
 re-criptografados. Antes de substituir a base, o app valida a integridade e a versão do arquivo e salva uma cópia
-preventiva dos dados atuais. A restauração recusa uma base de versão mais nova do que o app instalado.
+preventiva dos dados atuais. Um backup de versão anterior do app é atualizado na restauração. A restauração recusa uma base de versão mais nova do que o app instalado.
 
 Pela linha de comando:
 

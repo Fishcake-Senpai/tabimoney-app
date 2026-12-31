@@ -30,6 +30,14 @@ O `Manual-de-conexoes.html`, que vem dentro do zip de distribuição, mostra cad
 3. Salve. O Client ID, o Client Secret e os Item IDs precisam ser da mesma aplicação.
 4. No painel, clique em **Sincronizar** e escolha **Open Finance**.
 
+Depois disso, os bancos sincronizam sozinhos uma vez por dia, cerca de um minuto depois de abrir o app. É o ritmo em
+que o Meu Pluggy renova os dados. Um banco que falha tenta de novo até três vezes no dia, com três horas de intervalo.
+Para desligar, use **Configurações › Open Finance**.
+
+**Revisar** avisa quando um banco precisa de você: autorização vencida ou a até 15 dias de vencer, acesso recusado,
+falha na sincronização ou dados parados há quatro dias ou mais. Falta de internet só vira aviso depois de dois dias. A
+autorização do Meu Pluggy dura um ano; ao renovar, confira se o Item ID mudou.
+
 Cada Item ID sincroniza separadamente: um item com falha não impede os demais. A instituição de cada item é
 reconhecida pelo código do banco da conta.
 

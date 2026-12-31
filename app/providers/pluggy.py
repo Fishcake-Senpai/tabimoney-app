@@ -11,7 +11,12 @@ API_BASE = "https://api.pluggy.ai"
 
 
 class PluggyError(RuntimeError):
-    """Falha externa sem expor payloads nem credenciais da API."""
+    """Falha externa sem expor payloads nem credenciais da API. `transient`: rede fora ou serviço instável, que
+    costuma se resolver sozinho."""
+
+    def __init__(self, message: str, transient: bool = False) -> None:
+        super().__init__(message)
+        self.transient = transient
 
 
 @dataclass
@@ -37,12 +42,12 @@ class PluggyClient:
             )
         except httpx.HTTPError as exc:
             self._http.close()
-            raise PluggyError("Não foi possível conectar à API do Meu Pluggy.") from exc
+            raise PluggyError("Não foi possível conectar à API do Meu Pluggy.", transient=True) from exc
         if response.status_code != 200:
             self._http.close()
             if response.status_code in (401, 403):
                 raise PluggyError("Credenciais Pluggy inválidas ou sem permissão para essa conexão.")
-            raise PluggyError(f"A autenticação Pluggy respondeu com HTTP {response.status_code}.")
+            raise PluggyError(f"A autenticação Pluggy respondeu com HTTP {response.status_code}.", transient=response.status_code >= 500)
         try:
             self._api_key = response.json()["apiKey"]
         except (ValueError, KeyError, TypeError) as exc:
@@ -63,13 +68,13 @@ class PluggyClient:
         try:
             response = self._http.get(path, params=params)
         except httpx.HTTPError as exc:
-            raise PluggyError("Falha de rede ao consultar dados Pluggy.") from exc
+            raise PluggyError("Falha de rede ao consultar dados Pluggy.", transient=True) from exc
         if response.status_code != 200:
             if response.status_code in (401, 403):
                 raise PluggyError("A Pluggy recusou o acesso. Confira o Item ID e as permissões da aplicação.")
             if response.status_code == 429:
-                raise PluggyError("A Pluggy limitou as consultas. Tente novamente mais tarde.")
-            raise PluggyError(f"A Pluggy respondeu com HTTP {response.status_code}.")
+                raise PluggyError("A Pluggy limitou as consultas. Tente novamente mais tarde.", transient=True)
+            raise PluggyError(f"A Pluggy respondeu com HTTP {response.status_code}.", transient=response.status_code >= 500)
         try:
             result = response.json()
         except ValueError as exc:
