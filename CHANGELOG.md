@@ -11,6 +11,8 @@ base (sempre por migração automática) e o contrato da CLI.
 
 ## [Não lançado]
 
+## [0.26.0] - 2027-01-01
+
 ### Adicionado
 - **Busca geral**: a lupa no alto de cada tela, ou `Ctrl+K` (`⌘K` no Mac), acha telas, lançamentos, ativos, categorias, contas fixas, renda fixa, bens e análises. Roda no seu computador e respeita o titular escolhido.
 - **Uma frase abre cada tela** e responde à pergunta principal dela, como "Você gastou R$ 922 em janeiro. Cabem R$ 261 por dia até o fim do mês.". O modo discreto também esconde os valores da frase.
@@ -580,7 +582,8 @@ base (sempre por migração automática) e o contrato da CLI.
 - Carteira com preço médio e rentabilidade pelo método de cotas.
 - Base SQLite local com backup e restauração.
 
-[Não lançado]: https://github.com/Fishcake-Senpai/tabimoney-app/compare/v0.25.0...HEAD
+[Não lançado]: https://github.com/Fishcake-Senpai/tabimoney-app/compare/v0.26.0...HEAD
+[0.26.0]: https://github.com/Fishcake-Senpai/tabimoney-app/compare/v0.25.0...v0.26.0
 [0.25.0]: https://github.com/Fishcake-Senpai/tabimoney-app/compare/v0.24.0...v0.25.0
 [0.24.0]: https://github.com/Fishcake-Senpai/tabimoney-app/compare/v0.23.2...v0.24.0
 [0.23.2]: https://github.com/Fishcake-Senpai/tabimoney-app/compare/v0.23.1...v0.23.2
