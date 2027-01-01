@@ -30,7 +30,7 @@ banco, mas os dados são gravados apenas neste computador.
 3. Conecte cada conta em **Conectar Conta › MeuPluggy** e copie o **Item ID** de cada item.
 4. No Tabimoney, abra **Configurações**, preencha a conexão **Principal** com o Client ID, o Client Secret e os
    Item IDs separados por vírgula, e salve.
-5. No painel, clique em **Sincronizar**.
+5. Abra o menu **Casa**, no pé do menu lateral, e clique em **Sincronizar**.
 
 O passo a passo ilustrado, com capturas de tela, é o `Manual-de-conexoes.html` que vem dentro do zip de
 distribuição. Os detalhes de cada campo e a gestão a dois estão em
@@ -52,7 +52,8 @@ Reimportar o mesmo arquivo não duplica nada. A tabela completa está em
 
 | Quando | O que fazer |
 |---|---|
-| Todo dia (ou quando abrir) | Abra o menu **Casa**, no pé do menu lateral, e clique em **Sincronizar**. O agendador também busca cotações depois das 19h30 enquanto o app estiver aberto. |
+| Todo dia (ou quando abrir) | Abra o menu **Casa**, no pé do menu lateral, e confira a hora da última sincronização. Os bancos sincronizam sozinhos uma vez por dia; **Sincronizar** busca na hora. O agendador também busca cotações depois das 19h30 enquanto o app estiver aberto. |
+| Antes de uma compra maior | Veja em **Gastos › Próximos dias** quanto do saldo está livre até o salário. |
 | Uma vez por mês | Veja **Gastos › Resumo**, ajuste categorias e confira o **Orçamento**. |
 | A cada aporte | Consulte **Investimentos › Metas** para ver onde o próximo aporte faz diferença. |
 | A cada balanço | Rode a análise trimestral dos ativos que você acompanha. |
@@ -63,7 +64,7 @@ Reimportar o mesmo arquivo não duplica nada. A tabela completa está em
 | Menu | Para quê |
 |---|---|
 | **Início** | Patrimônio, variação, gastos do mês, investimentos, saldo em conta, últimos lançamentos e o que pede atenção. |
-| **Gastos** | Resumo por categoria, lançamentos, planejamento (orçamento e contas fixas) e relatório do período. |
+| **Gastos** | Resumo por categoria, próximos dias, lançamentos, planejamento (orçamento e contas fixas) e relatório do período. |
 | **Investimentos** | Resumo, ativos (ações e FIIs, renda fixa e previdência), proventos e metas. |
 | **Bens** | Imóveis, veículos e outros bens, com avaliações e custos. |
 | **Impostos** | Estimativa, ações e fundos, deduções e declaração do Imposto de Renda. |
@@ -92,5 +93,6 @@ Casa ficam em **Mais**.
 - [Conexões e importação](conexoes-e-importacao.md) — como os dados entram e como as contas são conciliadas.
 - [Gastos e orçamento](gastos.md) — como ler o resumo e criar metas.
 - [Investimentos](investimentos.md) — carteira, fundamentos e metas de alocação.
+- [Bens](bens.md) — imóveis, veículos e quanto eles custam.
 - [Imposto de renda](imposto-de-renda.md) — estimativa e declaração.
 - [IA e MCP](ia.md) — conecte seu agente.

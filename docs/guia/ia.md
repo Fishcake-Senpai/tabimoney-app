@@ -31,6 +31,8 @@ Os roteiros do app viram comandos no Claude Code (`/mcp__tabimoney__ciclo`, por 
 - “Analise a EGIE3 para o longo prazo.” — tese completa.
 - “Faça o acompanhamento trimestral das minhas teses.”
 - “Monte as recomendações do trimestre.”
+- “Quanto sobra até o salário?” (saldo livre e o que ainda vai sair)
+- “Quanto vale meu apartamento hoje?” (avaliação de imóveis e veículos)
 - “Como está meu imposto de renda?”
 
 Os roteiros ficam em `app/agente/roteiros/` e são a fonte única do passo a passo. A visão geral está em
@@ -40,8 +42,8 @@ Os roteiros ficam em `app/agente/roteiros/` e são a fonte única do passo a pas
 
 O servidor expõe ferramentas de leitura, escrita reversível, escrita sensível e tarefas longas:
 
-- **Leitura:** status, carteira, gastos, metas, fundamentos, imposto, análises e recomendações.
-- **Escrita reversível:** recategorizar lançamentos, criar regras e categorias, importar análises, recomendações e
+- **Leitura:** status, carteira, gastos, próximos dias, bens, metas, fundamentos, imposto, análises e recomendações.
+- **Escrita reversível:** recategorizar lançamentos, ligar reembolsos a compras, criar regras e categorias, importar análises, recomendações e
   orçamento, ajustar a região de um ativo, definir perfil.
 - **Sensível:** alterar metas de alocação, remover regras e categorias, definir orçamento. Essas ferramentas só
   rodam com pedido explícito e confirmação no agente.

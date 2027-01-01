@@ -8,15 +8,19 @@ O Tabimoney foi feito para responder três perguntas: **para onde foi o dinheiro
 A página inicial reúne o retrato do mês:
 
 - patrimônio total e variação em 30 dias, com a evolução por total ou por classe;
+- saldo livre até o próximo salário;
 - gastos do mês contra o orçamento e quanto ainda cabe por dia;
 - total investido e a variação do dia;
 - saldo em conta e fatura do cartão;
+- valor dos bens físicos, se houver;
 - últimos lançamentos;
 - o que pede atenção em **Revisar**.
 
 Use o seletor **Casa / pessoa** no menu Casa para ver só as contas de um titular. O ícone de olho esconde os valores.
 
 ## Gastos › Resumo
+
+![Tela de gastos](../imagens/gastos.png)
 
 O resumo mostra o gasto do mês por categoria, com seletor de mês. Ao lado, **O que mudou** lista as categorias que
 variaram mais de 15% e R$ 50 em relação à média recente.
@@ -63,6 +67,8 @@ Pagou R$ 200 no jantar e recebeu R$ 150 dos amigos? Em **Lançamentos**, clique 
 - O extrato e o saldo das contas não mudam. **Desligar** desfaz a ligação.
 
 ## Próximos dias
+
+![Tela Próximos dias](../imagens/proximos-dias.png)
 
 **Gastos › Próximos dias** responde quanto do saldo em conta está livre até o próximo salário. O app parte do saldo de
 hoje e desconta, dia a dia:

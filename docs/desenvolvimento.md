@@ -59,7 +59,7 @@ app/
   mcp_server/          servidor MCP, ferramentas e instalador nos clientes
 migrations/            esquema SQLite, sempre em arquivos numerados
 tests/                 pytest, TestClient e testes de navegador
-packaging/             PyInstaller, manual de conexões e entrada do executável
+packaging/             PyInstaller, manual de conexões, capturas do README e entrada do executável
 docs/                  documentação pública e recursos dos agentes
 ```
 
@@ -135,6 +135,8 @@ traces ficam em `test-results/` (ou nos *Artifacts* do GitHub Actions).
   falha se uma página ficar fora do índice ou se um link relativo quebrar.
 - O README é a porta de entrada comercial: visão geral, capturas, download e links. Detalhe técnico vai para os
   guias.
+- As capturas de `docs/imagens/` saem da demonstração, com `python packaging/capturas.py` (precisa de
+  `requirements-e2e.txt`). Mudou a cara de uma tela? Refaça a captura dela.
 - `docs/agentes/` e `docs/agente-financeiro.md` são lidos em tempo de execução pelo servidor MCP. **Não mova esses
   arquivos sem atualizar** `app/mcp_server/servidor.py`, `packaging/tabimoney.spec` e os testes.
 - `docs/versionamento.md` é o guia de manutenção e release.

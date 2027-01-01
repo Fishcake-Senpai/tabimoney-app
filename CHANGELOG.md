@@ -11,6 +11,16 @@ base (sempre por migração automática) e o contrato da CLI.
 
 ## [Não lançado]
 
+### Adicionado
+- **Guia de Bens** na documentação: cadastro, avaliação pela IA e custos no orçamento.
+
+### Alterado
+- **README novo**, com as telas atuais e Próximos dias, Bens, reembolsos, gestão a dois e backup, além de perguntas frequentes.
+- **Guias**: textos e imagens acompanham o menu e as abas de hoje.
+
+### Corrigido
+- **LEIA-ME e manual de conexões**: o caminho de Encerrar e de Configurações apontava para o menu antigo.
+
 ## [0.25.0] - 2027-01-01
 
 ### Adicionado

@@ -1,7 +1,7 @@
 # Documentação do Tabimoney
 
 O Tabimoney é um aplicativo local de finanças pessoais para Windows e macOS. Ele reúne contas, cartões,
-investimentos, orçamento, imposto de renda e agentes de IA — com os dados no seu computador.
+investimentos, bens, orçamento, imposto de renda e agentes de IA, com os dados no seu computador.
 
 Esta documentação está separada por objetivo. Se você está começando, leia na ordem de **Usar o app**.
 
@@ -12,8 +12,9 @@ Esta documentação está separada por objetivo. Se você está começando, leia
 | [Instalação e atualização](guia/instalacao.md) | Baixar, abrir, atualizar, encerrar, backup, restauração e onde ficam os dados |
 | [Primeiros passos](guia/primeiros-passos.md) | Demonstração, conexão com os bancos, importação e a rotina do dia a dia |
 | [Conexões e importação](guia/conexoes-e-importacao.md) | Meu Pluggy, Open Finance, gestão a dois, formatos de arquivo e conciliação |
-| [Gastos e orçamento](guia/gastos.md) | Visão inicial, resumo por categoria, regras, metas de gastos e pendências |
+| [Gastos e orçamento](guia/gastos.md) | Resumo por categoria, próximos dias, reembolsos, contas fixas, metas de gastos e pendências |
 | [Investimentos](guia/investimentos.md) | Carteira, fundamentos, metas, renda fixa, previdência, proventos e análises |
+| [Bens](guia/bens.md) | Imóveis e veículos, avaliação pela IA e custos no orçamento |
 | [Imposto de renda](guia/imposto-de-renda.md) | Estimativa, PGBL, apuração da bolsa, deduções e declaração |
 | [IA e MCP](guia/ia.md) | Conectar Claude, Codex, Cursor, VS Code e Gemini CLI |
 | [Privacidade](privacidade.md) | O que fica local, o que sai, como proteger seus dados e seus backups |
