@@ -4,7 +4,9 @@
 {% macro tx_rows(transactions, selectable=False, attachments_by_tx=None) -%}
     {% set att_map = attachments_by_tx or {} %}
     {% for day, items in transactions|groupby("transaction_date")|reverse %}
+    <section class="day-group" data-day-group="{{ day }}">
     <div class="day-head" data-day="{{ day }}"><span>{{ day|day_label }}</span><span class="money">{{ items|sum(attribute="amount_cents")|brl_signed }}</span></div>
+    <div class="day-rows">
     {% for t in items %}
     {% set source = {"manual": "escolhida por você", "regra": "por regra", "auto": "automática"}.get(t.category_source, "automática") %}
     {% set abs_val = "%.2f"|format((t.amount_cents|abs) / 100)|replace(".", ",") %}
@@ -30,6 +32,8 @@
       </button>
     </div>
     {% endfor %}
+    </div>
+    </section>
     {% endfor %}
 {%- endmacro %}
 

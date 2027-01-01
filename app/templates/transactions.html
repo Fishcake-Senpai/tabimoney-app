@@ -56,7 +56,8 @@
 
 <div id="tx-results">
 <div class="toolbar list-toolbar">
-  {% if transactions %}<label class="check"><input type="checkbox" data-tx-select-all> <span>Selecionar visíveis</span></label>{% endif %}
+  {% if transactions %}<button class="btn btn-sm" type="button" data-tx-pick aria-pressed="false">{{ icon("check") }}<span>Selecionar</span></button>
+  <label class="check" data-tx-all hidden><input type="checkbox" data-tx-select-all> <span>Selecionar visíveis</span></label>{% endif %}
   <span class="card-note" data-count-for="tx">{{ total|number }} {{ "lançamento" if total == 1 else "lançamentos" }}{% if total > transactions|length %} · mostrando os {{ transactions|length }} mais recentes{% endif %}</span>
   {% if active_filters %}<a class="link" href="/contas/lancamentos{% if show_ignored %}?ignorados=1{% endif %}">Limpar filtros</a>{% endif %}
 </div>
@@ -79,8 +80,8 @@
     <button class="btn btn-ghost btn-sm" type="submit" name="action" value="csv">{{ icon("download", "i-sm") }}CSV</button>
   </div>
 
-  <section class="card card-flush">
-    <div class="rows" id="tx" data-rows>
+  <section class="day-groups">
+    <div id="tx" data-rows>
       {{ tx_rows(transactions, selectable=True, attachments_by_tx=attachments_by_tx) }}
     </div>
     {% if total > transactions|length %}<div class="card-foot"><a class="link" href="{{ list_url(todos="1") }}">Ver os mais antigos ({{ total - transactions|length }}) {{ icon("chevron-down") }}</a></div>{% endif %}

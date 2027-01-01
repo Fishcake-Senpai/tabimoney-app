@@ -1,8 +1,15 @@
 {% extends "base.html" %}
-{% from "_ui.html" import icon, stat, chip, badge, modal, hint %}
+{% from "_ui.html" import answer, icon, stat, chip, badge, modal, hint %}
 {% block title %}IR · Ações e fundos{% endblock %}
 {% block content %}
 {% include "_ir_head.html" %}
+
+{{ answer(frase) }}
+<div class="hero-meta answer-meta">
+  {% if rv.darfs %}<span>{{ rv.darfs|length|plural("DARF", "DARFs") }} no ano, {{ rv.darf_total|brl }}</span>{% endif %}
+  {% if rv.bloqueado %}{{ chip("Pendências mudam o cálculo", "warn", "triangle-alert") }}{% elif rv.meses %}{{ chip("Sem pendências", "up", "circle-check") }}{% endif %}
+  {% call hint("ir-bolsa", "Como é calculado") %}<p>Preço médio de cada ativo juntando todas as suas corretoras. Mês a mês, em três grupos que não se misturam: operações comuns (15%), day trade (20%) e FII/Fiagro (20%). Ações e units ficam isentas no mês em que as vendas de ações não passam de R$ 20 mil. Prejuízo compensa lucro dos meses seguintes, sem prazo.</p>{% endcall %}
+</div>
 
 {% if rv.este_mes %}
 <div class="notice">
@@ -12,23 +19,11 @@
 </div>
 {% endif %}
 
-<div class="hero-row">
-  <div class="hero">
-    <div class="hero-label">Imposto da bolsa em {{ ano }}
-      {% call hint("ir-bolsa", "Como é calculado") %}<p>Preço médio de cada ativo juntando todas as suas corretoras. Mês a mês, em três grupos que não se misturam: operações comuns (15%), day trade (20%) e FII/Fiagro (20%). Ações e units ficam isentas no mês em que as vendas de ações não passam de R$ 20 mil. Prejuízo compensa lucro dos meses seguintes, sem prazo.</p>{% endcall %}</div>
-    <div class="hero-value money">{{ rv.imposto_ano|brl_hero }}</div>
-    <div class="hero-meta">
-      {% if rv.darfs %}<span>{{ rv.darfs|length|plural("DARF", "DARFs") }} · {{ rv.darf_total|brl }}</span>{% else %}<span>Nenhum DARF no ano</span>{% endif %}
-      {% if rv.bloqueado %}{{ chip("Pendências mudam o cálculo", "warn", "triangle-alert") }}{% elif rv.meses %}{{ chip("Sem pendências", "up", "circle-check") }}{% endif %}
-    </div>
-  </div>
-</div>
-
 <section class="stats">
-  {% call stat("Lucro isento (linha 20)", rv.isentos_linha_20|brl_compact, icon_name="circle-check") %}Ações com vendas até R$ 20 mil no mês{% endcall %}
-  {% call stat("Prejuízo a compensar", rv.prejuizo_fim.comum|brl_compact, icon_name="trending-down") %}Comum · day trade {{ rv.prejuizo_fim.day_trade|brl_compact }}{% endcall %}
-  {% call stat("Prejuízo em FII", rv.prejuizo_fim.fii|brl_compact, icon_name="building-2") %}Só compensa com FII{% endcall %}
-  {% call stat("Vendas no ano", rv.vendas_ano|brl_compact, icon_name="arrow-left-right") %}{% if rv.obriga_declarar %}Obriga a declarar{% else %}Até R$ 40 mil e sem imposto: não obriga{% endif %}{% endcall %}
+  {% call stat("Lucro isento (linha 20)", rv.isentos_linha_20|brl_compact) %}Ações com vendas até R$ 20 mil no mês{% endcall %}
+  {% call stat("Prejuízo a compensar", rv.prejuizo_fim.comum|brl_compact) %}Comum · day trade {{ rv.prejuizo_fim.day_trade|brl_compact }}{% endcall %}
+  {% call stat("Prejuízo em FII", rv.prejuizo_fim.fii|brl_compact) %}Só compensa com FII{% endcall %}
+  {% call stat("Vendas no ano", rv.vendas_ano|brl_compact) %}{% if rv.obriga_declarar %}Obriga a declarar{% else %}Até R$ 40 mil e sem imposto: não obriga{% endif %}{% endcall %}
 </section>
 
 {% if rv.pendencias %}

@@ -24,8 +24,8 @@ def test_cadastrar_renda_mostra_o_imposto_e_o_pgbl(client):
     assert "Quanto você ganha?" in vazia
     pagina = _fonte(client).text
     assert ("success", "Fonte de renda salva.") in avisos(pagina)
-    assert "Completo ou simplificado" in pagina and "PGBL: quanto ainda cabe" in pagina
-    assert "R$ 17,3 mil" in pagina            # limite do PGBL: 12% de 144 mil
+    assert "Qual modelo usar" in pagina and "PGBL até 31 de dezembro" in pagina
+    assert "R$ 17.280" in pagina              # limite do PGBL: 12% de 144 mil
     fonte = estimador.fontes(1, ANO)[0]
     assert fonte["gross_monthly_cents"] == 1_200_000 and fonte["thirteenth"] == 1
 

@@ -9,7 +9,7 @@ A aba **Resumo** traz:
 
 - total investido e evolução no tempo;
 - alocação por classe contra as metas;
-- **Onde aportar**, com o valor sugerido para o próximo aporte;
+- **Próximo aporte**, com o valor sugerido para o próximo aporte;
 - maiores variações do dia.
 
 O total inclui ações, FIIs, ETFs, BDRs, renda fixa, previdência e caixinhas. O caixa em conta entra no

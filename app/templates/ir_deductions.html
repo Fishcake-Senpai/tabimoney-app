@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_ui.html" import icon, stat, chip, badge, modal, hint %}
+{% from "_ui.html" import answer, icon, stat, chip, badge, modal, hint %}
 {% block title %}IR · Deduções{% endblock %}
 
 {% macro beneficiary_select(current="titular") -%}
@@ -12,9 +12,11 @@
 {% block content %}
 {% include "_ir_head.html" %}
 
+{{ answer(frase) }}
+
 <section class="stats">
   {% for k, label in kinds.items() %}
-  {% call stat(label, (totals.get(k, 0))|brl_compact, icon_name={"saude": "heart-pulse", "educacao": "graduation-cap", "pensao": "scale", "doacao": "gift"}[k]) %}
+  {% call stat(label, (totals.get(k, 0))|brl_compact) %}
     {% if k == "educacao" %}Vale até {{ ir_params.educacao_limite|brl }} por pessoa: {{ est.deducoes.educacao|brl }}{% elif k == "doacao" %}Abate até 6% do imposto{% else %}Sem limite{% endif %}
   {% endcall %}
   {% endfor %}

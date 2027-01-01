@@ -22,7 +22,7 @@ SEGUNDO_NIVEL = [("/carteira", "Renda fixa", "/renda-fixa"), ("/renda-fixa", "Pr
 PAGINAS = [c for _, c in MENU] + [c for _, c in ABAS_INVESTIMENTOS + ABAS_GASTOS if c not in {"/investimentos", "/contas"}] + [
     "/renda-fixa", "/previdencia", "/contas/fixas", "/recomendacoes", "/configuracoes",
     "/conciliacao", "/importar", "/analises", "/ativo/EGIE3", "/contas/gastos/Mercado",
-    "/imposto-de-renda/acoes", "/imposto-de-renda/deducoes", "/imposto-de-renda/declaracao"]
+    "/imposto-de-renda/acoes", "/imposto-de-renda/deducoes", "/imposto-de-renda/declaracao", "/buscar?q=uber"]
 
 
 def _aviso(page: Page):
@@ -301,6 +301,7 @@ def test_busca_acha_o_que_esta_fora_da_primeira_pagina(page: Page, base_url):
     expect(page.locator("#dlg-tx")).to_be_visible()
     assert page.locator('#dlg-tx input[name="back"]').first.input_value() == "/contas/lancamentos?busca=aluguel"
     page.keyboard.press("Escape")
+    page.get_by_role("button", name="Selecionar").click()
     page.get_by_label("Selecionar visíveis").check()
     expect(page.locator("#tx-batch-bar")).to_be_visible()
     page.reload()
@@ -361,11 +362,13 @@ def test_editar_conta_fixa(page: Page):
 def test_receitas_e_despesas_em_uma_linha_no_celular(page: Page):
     page.set_viewport_size({"width": 390, "height": 844})
     page.goto("/contas")
-    valores = page.locator(".hero-side dd")
-    assert valores.count() == 3
+    valores = page.locator(".flow-pairs dd")
+    assert valores.count() == 2
     assert all(a <= 26 for a in valores.evaluate_all("els => els.map(e => e.getBoundingClientRect().height)"))
-    base = max(valores.evaluate_all("els => els.map(e => e.getBoundingClientRect().bottom)"))
-    assert page.locator(".hero-card .progress").bounding_box()["y"] - base >= 8
+    assert len(set(valores.evaluate_all("els => els.map(e => e.getBoundingClientRect().top)"))) == 1
+    # a barra do orçamento respira abaixo da frase
+    frase = page.locator(".answer").bounding_box()
+    assert page.locator(".budget-line .progress").bounding_box()["y"] - (frase["y"] + frase["height"]) >= 8
 
 
 def test_exportar_relatorio_abre_em_outra_aba(page: Page):
@@ -498,7 +501,7 @@ def test_modo_discreto_esconde_os_valores_e_fica_guardado(page: Page):
     olho = page.get_by_role("button", name="Esconder valores")
     olho.click()
     expect(html).to_have_attribute("data-discreto", "")
-    expect(page.locator(".hero-value.money")).to_have_css("filter", re.compile("blur"))
+    expect(page.locator(".answer .money").first).to_have_css("filter", re.compile("blur"))
     page.goto("/contas")
     expect(html).to_have_attribute("data-discreto", "")
     page.get_by_role("button", name="Mostrar valores").click()
@@ -590,7 +593,7 @@ def test_revisar_leva_as_pendencias(page: Page, base_url):
     page.goto("/")
     expect(page.locator(".nav-review .count")).to_be_visible()
     page.locator(".nav-review").click()
-    page.locator(".main .inbox").get_by_role("link", name=re.compile("na conciliação")).click()
+    page.locator(".main .inbox").get_by_role("link", name=re.compile("na conciliação")).first.click()
     expect(page).to_have_url(base_url + "/conciliacao")
     expect(page.locator("nav.tabs a[aria-current=page]")).to_have_text("Pendências")
 
@@ -801,7 +804,7 @@ def test_atualizacao_concluida_volta_ao_app_com_o_aviso(page: Page, base_url, da
 
 def test_aporte_da_empresa_nao_conta_no_pgbl(page: Page):
     page.goto("/imposto-de-renda")
-    falta_antes = page.locator(".stat", has_text="Falta para o limite").locator(".stat-value").inner_text()
+    falta_antes = page.locator("[data-pgbl-falta]").inner_text()
     page.goto("/previdencia")
     page.get_by_role("button", name="Registrar aporte").first.click()
     dialogo = page.locator("#dlg-aporte")
@@ -811,7 +814,7 @@ def test_aporte_da_empresa_nao_conta_no_pgbl(page: Page):
     expect(_aviso(page)).to_contain_text("da empresa")
     expect(page.locator("#aportes")).to_contain_text("R$ 777,00")
     page.goto("/imposto-de-renda")
-    expect(page.locator(".stat", has_text="Falta para o limite").locator(".stat-value")).to_have_text(falta_antes)
+    expect(page.locator("[data-pgbl-falta]")).to_have_text(falta_antes)
 
 
 def test_nova_renda_e_copiar_valor_da_declaracao(page: Page):
@@ -925,3 +928,94 @@ def test_assinatura_que_subiu_leva_as_cobrancas_e_aceita_o_preco(page: Page):
     aviso.get_by_role("button", name="Está certo").click()
     expect(page.locator(".flash")).to_contain_text("Certo, este preço passa a ser o normal")
     expect(aviso).to_have_count(0)
+
+
+# ---------------------------------------------------------------- busca geral e modo de seleção
+
+def test_busca_geral_pelo_teclado_e_pela_lupa(page: Page, base_url):
+    page.goto("/")
+    page.keyboard.press("Control+k")
+    janela = page.locator("#dlg-busca")
+    expect(janela).to_be_visible()
+    campo = janela.get_by_role("searchbox")
+    expect(campo).to_be_focused()
+    telas = janela.locator("[data-search-screens] a:visible")
+    expect(telas).to_have_count(8)
+    # acha a tela por outra palavra e sem acento; a seta escolhe e o Enter abre
+    campo.fill("dividendos")
+    expect(telas).to_have_count(1)
+    page.keyboard.press("ArrowDown")
+    page.keyboard.press("Enter")
+    expect(page).to_have_url(base_url + "/rendimentos")
+    # Enter sem escolher uma tela procura em tudo
+    page.locator(".search-btn").click()
+    expect(janela).to_be_visible()
+    campo.fill("uber")
+    expect(janela.locator("[data-search-term]")).to_have_text("uber")
+    page.keyboard.press("Enter")
+    expect(page).to_have_url(base_url + "/buscar?q=uber")
+    page.locator(".search-group", has_text="Lançamentos").locator("a.row").first.click()
+    expect(page.locator("#dlg-tx")).to_be_visible()
+
+
+def test_busca_geral_com_uma_letra_nao_sai_da_janela(page: Page, base_url):
+    page.goto("/")
+    page.keyboard.press("Control+k")
+    page.locator("#dlg-busca").get_by_role("searchbox").fill("u")
+    page.keyboard.press("Enter")
+    expect(page.locator("#dlg-busca")).to_be_visible()
+    expect(page).to_have_url(base_url + "/")
+
+
+def test_selecionar_lancamentos_mostra_e_esconde_as_caixas(page: Page):
+    page.goto("/contas/lancamentos")
+    caixas = page.locator("#tx input[data-tx-check]")
+    expect(caixas.first).to_be_hidden()
+    page.get_by_role("button", name="Selecionar").click()
+    caixas.first.check()
+    expect(page.locator("#tx-batch-bar")).to_be_visible()
+    page.get_by_role("button", name="Cancelar").first.click()
+    expect(page.locator("#tx-batch-bar")).to_be_hidden()
+    expect(caixas.first).to_be_hidden()
+    assert caixas.evaluate_all("els => els.every(e => !e.checked)")
+
+
+def test_filtro_esconde_o_dia_que_ficou_vazio(page: Page):
+    page.goto("/contas/gastos/Transporte")
+    page.get_by_label("Buscar lançamentos").fill("uber")
+    grupos = page.locator("#cat-tx .day-group:visible")
+    assert 0 < grupos.count() < page.locator("#cat-tx .day-group").count()
+    assert all("Uber" in t for t in grupos.all_inner_texts())
+
+
+def test_patrimonio_aberto_diz_de_onde_saiu_e_quanto_mudou(page: Page):
+    page.goto("/")
+    pe = page.locator("[data-chart-foot]")
+    expect(pe).to_contain_text("no período")
+    antes = pe.inner_text()
+    page.get_by_role("button", name="1M", exact=True).click()
+    expect(pe).not_to_have_text(antes)
+    grafico = page.locator("[data-chart='net-worth'] svg")
+    expect(grafico.locator(".ponta-marca")).to_be_attached()
+
+
+def test_aba_atual_nasce_a_vista_no_celular(page: Page):
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.goto("/contas/orcamento")
+    expect(page.locator("nav.tabs a[aria-current=page]")).to_be_in_viewport(ratio=1)
+
+
+@pytest.mark.parametrize("caminho", PAGINAS)
+def test_nenhuma_tela_passa_da_largura_do_celular(page: Page, caminho):
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.goto(caminho)
+    assert page.evaluate("document.documentElement.scrollWidth") <= 390
+
+
+def test_pendencia_no_celular_mostra_de_quem_e(page: Page):
+    """O campo de anotação espremia o nome até sumir."""
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.goto("/conciliacao")
+    nomes = page.locator(".pend-row:has(.note-form) .row-main")
+    assert nomes.count() > 0
+    assert all(w >= 150 for w in nomes.evaluate_all("els => els.map(e => e.getBoundingClientRect().width)"))
