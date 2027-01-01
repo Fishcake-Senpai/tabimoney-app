@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_ui.html" import page_tools, icon, stat, chip, progress, invest_tabs, modal, hint, empty %}
+{% from "_ui.html" import page_tools, answer, icon, stat, chip, progress, invest_tabs, modal, hint, empty %}
 {% block title %}Metas{% endblock %}
 {% block content %}
 {% set t = snap.targets %}
@@ -15,11 +15,11 @@
 <div class="notice"><span class="row-icon">{{ icon("user-round") }}</span><div><p>{% if t.own %}{{ view.label }} tem metas próprias.{% else %}{{ view.label }} ainda usa as metas da casa. Salvar cria metas só para {{ view.label }}.{% endif %}</p></div></div>
 {% endif %}
 
+{{ answer(frase) }}
 <div class="hero-row">
   <div class="hero">
-    <div class="hero-label">Investível
+    <div class="hero-label">Investível: <b class="strong money">{{ snap.investable|brl_whole }}</b>
       {% call hint("investivel", "O que é o investível") %}<p>Tudo o que sobra além da reserva de emergência: renda fixa{% if t.pension_in_fixed %} (com a previdência){% endif %} mais renda variável. As metas de alocação são percentuais dele.</p>{% endcall %}</div>
-    <div class="hero-value money">{{ snap.investable|brl_hero }}</div>
     <div class="hero-meta">
       {% if snap.alerts %}{% for a in snap.alerts[:2] %}{{ chip(a.message, "down" if a.severity == "critico" else "warn", "triangle-alert") }}{% endfor %}
       {% elif snap.configured %}{{ chip("Dentro das metas", "up", "check") }}{% endif %}
@@ -29,9 +29,9 @@
 </div>
 
 <section class="stats">
-  {% call stat("Reserva de emergência", snap.reserve.value|brl_compact, icon_name="shield-check") %}{% if snap.reserve.target_value is not none %}meta <span class="money">{{ snap.reserve.target_value|brl_compact }}</span>{% if snap.reserve.gap and snap.reserve.gap > 0 %} · <span class="down">faltam <span class="money">{{ snap.reserve.gap|brl_compact }}</span></span>{% else %} · <span class="up">completa</span>{% endif %}{% else %}Sem meta definida{% endif %}{% endcall %}
-  {% call stat("Internacional na renda variável", snap.equity_intl_share|pct(1, False), icon_name="globe") %}{% if t.intl_pct is not none %}meta {{ t.intl_pct|pct(0, False) }}{% else %}Sem meta definida{% endif %}{% endcall %}
-  {% call stat("Para equilibrar sem vender", snap.rebalance_without_selling|brl_compact if snap.rebalance_without_selling is not none else "—", icon_name="scale") %}Aporte mínimo para nenhuma classe ficar acima{% endcall %}
+  {% call stat("Reserva de emergência", snap.reserve.value|brl_compact) %}{% if snap.reserve.target_value is not none %}meta <span class="money">{{ snap.reserve.target_value|brl_compact }}</span>{% if snap.reserve.gap and snap.reserve.gap > 0 %} · <span class="down">faltam <span class="money">{{ snap.reserve.gap|brl_compact }}</span></span>{% else %} · <span class="up">completa</span>{% endif %}{% else %}Sem meta definida{% endif %}{% endcall %}
+  {% call stat("Internacional na renda variável", snap.equity_intl_share|pct(1, False)) %}{% if t.intl_pct is not none %}meta {{ t.intl_pct|pct(0, False) }}{% else %}Sem meta definida{% endif %}{% endcall %}
+  {% call stat("Para equilibrar sem vender", snap.rebalance_without_selling|brl_compact if snap.rebalance_without_selling is not none else "—") %}Aporte mínimo para nenhuma classe ficar acima{% endcall %}
 </section>
 
 <section class="grid">

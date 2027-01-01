@@ -37,6 +37,7 @@ CAPTURAS = {
     "investimentos": ("/investimentos", "claro", COMPUTADOR),
     "bens": ("/patrimonio", "claro", COMPUTADOR),
     "imposto-de-renda": ("/imposto-de-renda", "claro", COMPUTADOR),
+    "revisar": ("/revisar", "claro", COMPUTADOR),
 }
 
 

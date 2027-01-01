@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_ui.html" import icon, stat, chip, badge, modal, hint, empty %}
+{% from "_ui.html" import answer, icon, stat, progress, chip, badge, modal, hint, empty %}
 {% block title %}Imposto de renda{% endblock %}
 {% set model_name = {"completo": "Completo", "simplificado": "Simplificado"} %}
 {% set months = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"] %}
@@ -67,30 +67,80 @@
 </section>
 {% else %}
 {% set best = est.modelos[est.melhor] %}
-<div class="hero-row">
-  <div class="hero">
-    <div class="hero-label">Imposto do ano · modelo {{ model_name[est.melhor]|lower }}
-      {% call hint("ir-modelo", "Como o modelo é escolhido") %}<p>O app calcula o completo (deduções legais) e o simplificado (20% dos rendimentos, até {{ ir_params.simplificado_limite|brl }}) e mostra o de menor imposto, como o programa da Receita faz.</p>{% endcall %}</div>
-    <div class="hero-value money">{{ est.devido|brl_hero }}</div>
-    <div class="hero-meta">
-      {% if est.resultado == "restituir" %}{{ chip("Restituição de " ~ (-est.saldo)|brl, "up", "arrow-down-right") }}
-      {% elif est.resultado == "pagar" %}{{ chip("A pagar em abril: " ~ est.saldo|brl, "down", "arrow-up-right") }}
-      {% else %}{{ chip("Nada a pagar nem a restituir") }}{% endif %}
-      <span>· já retido {{ (est.irrf + est.carne_leao)|brl }}</span>
-    </div>
-  </div>
-</div>
-
-<section class="stats">
-  {% call stat("Rendimentos tributáveis", est.rendimentos_tributaveis|brl_compact, icon_name="briefcase") %}Sem o 13º, que é tributado à parte{% endcall %}
-  {% call stat("INSS", est.inss|brl_compact, icon_name="shield-check") %}Deduz no modelo completo{% endcall %}
-  {% call stat("Alíquota efetiva", best.aliquota_efetiva|pct(1, False), icon_name="percent") %}Imposto ÷ rendimentos{% endcall %}
-  {% call stat("Declarar", "Obrigatório" if est.obriga_declarar else "Opcional", icon_name="file-text") %}{% if est.obriga_declarar %}Pela renda ou pela bolsa{% else %}Pelas regras do ano{% endif %}{% endcall %}
-</section>
+{% set maior = [est.modelos.completo.devido, est.modelos.simplificado.devido, 1]|max %}
+{{ answer(frase) }}
 
 <section class="grid">
-  <article class="card span-7">
-    <div class="card-head"><h2 class="card-title">Completo ou simplificado</h2></div>
+  <article class="card span-6 card-col">
+    <div class="card-head"><h2 class="card-title">Qual modelo usar
+      {% call hint("ir-modelo", "Como o modelo é escolhido") %}<p>O app calcula o completo (deduções legais) e o simplificado (20% dos rendimentos, até {{ ir_params.simplificado_limite|brl }}) e recomenda o de menor imposto, como o programa da Receita faz.</p>{% endcall %}</h2></div>
+    {% for k in ("completo", "simplificado") %}
+    {% set m = est.modelos[k] %}
+    <div class="alloc{% if est.melhor == k %} is-best{% endif %}">
+      <div class="alloc-top"><span>{{ model_name[k] }}</span><b class="money">{{ m.devido|brl }}</b></div>
+      {{ progress(m.devido / maior) }}
+      <small>{% if est.melhor == k %}{% set outro = est.modelos["simplificado" if k == "completo" else "completo"].devido %}Recomendado{% if outro > m.devido %}: <span class="money">{{ (outro - m.devido)|brl_whole }}</span> a menos{% endif %}{% elif k == "simplificado" %}Desconto único de <span class="money">{{ m.deducoes|brl_whole }}</span>{% else %}<span class="money">{{ m.deducoes|brl_whole }}</span> em deduções{% endif %}</small>
+    </div>
+    {% endfor %}
+    <div class="actions card-end"><button class="btn" type="button" data-dialog="dlg-calculo">Ver o cálculo linha por linha</button></div>
+  </article>
+  <article class="card span-6 card-col" id="previdencia">
+  {% set pv = est.previdencia %}
+  {% if not pv.contribui_previdencia_oficial %}
+  <div class="notice tone-warn"><span class="row-icon">{{ icon("info") }}</span><div><b>O PGBL não deduz para você agora.</b><p>A dedução exige contribuir para o INSS ou regime próprio, ou ser aposentado por eles.</p></div></div>
+  {% endif %}
+    <div class="card-head"><h2 class="card-title">PGBL até 31 de dezembro</h2><a class="link" href="/previdencia">Registrar aporte {{ icon("arrow-right") }}</a></div>
+    <p class="text-2">{% if pv.ajuda and pv.falta %}Aportando mais <b class="strong money">{{ pv.falta|brl_whole }}</b>, o imposto cai cerca de <b class="strong money">{{ pv.economia_completar|brl_whole }}</b>.{% elif pv.falta %}Aportar mais não reduz o imposto deste ano.{% else %}Você chegou ao limite que deduz neste ano.{% endif %}</p>
+    {{ progress(pv.participante / pv.limite if pv.limite else 0) }}
+    <dl class="stat-pairs flow-pairs">
+      <div><dt>Você aportou</dt><dd class="money">{{ pv.participante|brl_whole }}</dd></div>
+      <div><dt>Falta para o limite</dt><dd class="money" data-pgbl-falta>{{ pv.falta|brl_whole }}</dd></div>
+      <div><dt>Limite (12%)</dt><dd class="money">{{ pv.limite|brl_whole }}</dd></div>
+    </dl>
+  <form method="get" action="/imposto-de-renda" class="toolbar">
+    <input type="hidden" name="ano" value="{{ ano }}">
+    <label class="field">Simular aporte extra (R$)<input name="pgbl_extra" inputmode="decimal" value="{{ (pgbl_extra|brl)[3:] if pgbl_extra else '' }}" placeholder="Ex.: 5.000"></label>
+    <button class="btn btn-sm" type="submit">Simular</button>
+    {% if pgbl_extra %}<a class="btn btn-sm" href="/imposto-de-renda?ano={{ ano }}">Limpar</a>{% endif %}
+  </form>
+    <details class="more">
+      <summary>Detalhes do PGBL</summary>
+      <p class="card-note">A empresa aportou {{ pv.empresa|brl }}: não deduz, mas soma no plano.</p>
+  {% if pv.falta and not pv.ajuda %}<p class="card-note">Com o limite completo, o modelo completo ainda não fica melhor que o simplificado: aportar no PGBL não reduz o IR deste ano. O VGBL não deduz, mas também não tributa os aportes no resgate.</p>{% endif %}
+  {% if pv.vgbl %}<p class="card-note">Aportes em VGBL no ano: {{ pv.vgbl|brl }} (não deduzem).</p>{% endif %}
+  <p class="card-note">O aporte precisa ser pago até 31/12. O PGBL adia o imposto: no resgate, tudo (aportes e rendimentos) é tributado.</p>
+  <form method="post" action="/imposto-de-renda/previdencia-oficial" class="toolbar">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="ano" value="{{ ano }}">
+    <label class="field">Contribui para a previdência oficial?
+      <select name="value">
+        <option value="auto" {% if profile.contribui_previdencia_oficial is none %}selected{% endif %}>Pelas fontes de renda</option>
+        <option value="sim" {% if profile.contribui_previdencia_oficial == 1 %}selected{% endif %}>Sim (INSS, regime próprio ou aposentado)</option>
+        <option value="nao" {% if profile.contribui_previdencia_oficial == 0 %}selected{% endif %}>Não</option>
+      </select></label>
+    <button class="btn btn-sm" type="submit">Salvar</button>
+  </form>
+    </details>
+  </article>
+</section>
+
+<section class="card card-flush">
+  <div class="card-head"><h2 class="card-title">O que entra na conta</h2><a class="link" href="/imposto-de-renda/deducoes?ano={{ ano }}">Revisar deduções {{ icon("arrow-right") }}</a></div>
+  <div class="rows">
+    <div class="row"><span class="row-icon">{{ icon("briefcase") }}</span><span class="row-main"><span class="row-title">Rendimentos tributáveis</span><span class="row-sub">Sem o 13º, que é tributado à parte</span></span><span class="row-end"><b class="money">{{ est.rendimentos_tributaveis|brl }}</b></span></div>
+    <div class="row"><span class="row-icon">{{ icon("receipt") }}</span><span class="row-main"><span class="row-title">Já retido</span><span class="row-sub">Na fonte e no carnê-leão</span></span><span class="row-end"><b class="money">{{ (est.irrf + est.carne_leao)|brl }}</b></span></div>
+    <div class="row"><span class="row-icon">{{ icon("percent") }}</span><span class="row-main"><span class="row-title">Alíquota efetiva</span><span class="row-sub">Imposto dividido pelos rendimentos</span></span><span class="row-end"><b>{{ best.aliquota_efetiva|pct(1, False) }}</b></span></div>
+    <div class="row"><span class="row-icon">{{ icon("file-text") }}</span><span class="row-main"><span class="row-title">Declarar</span><span class="row-sub">{% if est.obriga_declarar %}Pela renda ou pela bolsa{% else %}Pelas regras do ano{% endif %}</span></span><span class="row-end"><b>{{ "Obrigatório" if est.obriga_declarar else "Opcional" }}</b></span></div>
+  </div>
+  <details class="more-rows">
+    <summary class="card-foot">Ver as deduções do modelo completo</summary>
+    <div class="rows">
+      {% for key, label, ico in (("inss", "Previdência oficial (INSS)", "shield-check"), ("dependentes", "Dependentes", "users-round"), ("saude", "Saúde", "heart-pulse"), ("educacao", "Educação", "graduation-cap"), ("pensao", "Pensão alimentícia", "scale"), ("previdencia", "PGBL", "piggy-bank"), ("doacoes", "Doações (abatem do imposto)", "gift")) %}
+      <div class="row"><span class="row-icon">{{ icon(ico) }}</span><span class="row-main"><span class="row-title">{{ label }}</span>{% if key == "educacao" and est.deducoes.educacao_informada > est.deducoes.educacao %}<span class="row-sub">{{ est.deducoes.educacao_informada|brl }} pagos; limite de {{ ir_params.educacao_limite|brl }} por pessoa</span>{% endif %}</span><span class="row-end"><b class="money">{{ est.deducoes[key]|brl }}</b></span></div>
+      {% endfor %}
+    </div>
+  </details>
+</section>
+{% call modal("calculo", "Completo ou simplificado", True) %}
     <div class="table-wrap">
       <table class="data">
         <thead><tr><th></th>{% for k in ("completo", "simplificado") %}<th class="num">{{ model_name[k] }}{% if est.melhor == k %} {{ badge("ok", "melhor") }}{% endif %}</th>{% endfor %}</tr></thead>
@@ -102,49 +152,7 @@
       </table>
     </div>
     <p class="card-note">Retido na fonte e carnê-leão: {{ (est.irrf + est.carne_leao)|brl }}{% if est.dividendos.devolvida_no_ajuste %} · retenção de dividendos que volta: {{ est.dividendos.devolvida_no_ajuste|brl }}{% endif %}.</p>
-  </article>
-  <article class="card card-flush span-5">
-    <div class="card-head"><h2 class="card-title">Deduções do completo</h2><a class="btn btn-sm" href="/imposto-de-renda/deducoes?ano={{ ano }}">Revisar</a></div>
-    <div class="rows">
-      {% for key, label, ico in (("inss", "Previdência oficial (INSS)", "shield-check"), ("dependentes", "Dependentes", "users-round"), ("saude", "Saúde", "heart-pulse"), ("educacao", "Educação", "graduation-cap"), ("pensao", "Pensão alimentícia", "scale"), ("previdencia", "PGBL", "piggy-bank"), ("doacoes", "Doações (abatem do imposto)", "gift")) %}
-      <div class="row"><span class="row-icon">{{ icon(ico) }}</span><span class="row-main"><span class="row-title">{{ label }}</span>{% if key == "educacao" and est.deducoes.educacao_informada > est.deducoes.educacao %}<span class="row-sub">{{ est.deducoes.educacao_informada|brl }} pagos; limite de {{ ir_params.educacao_limite|brl }} por pessoa</span>{% endif %}</span><span class="row-end"><b class="money">{{ est.deducoes[key]|brl }}</b></span></div>
-      {% endfor %}
-    </div>
-  </article>
-</section>
-
-<section class="card" id="previdencia">
-  <div class="card-head"><h2 class="card-title">{{ icon("piggy-bank") }}PGBL: quanto ainda cabe</h2><a class="btn btn-sm" href="/previdencia">Registrar aporte</a></div>
-  {% set pv = est.previdencia %}
-  {% if not pv.contribui_previdencia_oficial %}
-  <div class="notice tone-warn"><span class="row-icon">{{ icon("info") }}</span><div><b>O PGBL não deduz para você agora.</b><p>A dedução exige contribuir para o INSS ou regime próprio, ou ser aposentado por eles.</p></div></div>
-  {% endif %}
-  <section class="stats">
-    {% call stat("Limite do ano (12%)", pv.limite|brl_compact, icon_name="target") %}12% de {{ est.rendimentos_tributaveis|brl_compact }}{% endcall %}
-    {% call stat("Você aportou", pv.participante|brl_compact, icon_name="hand-coins") %}Conta para o limite{% endcall %}
-    {% call stat("A empresa aportou", pv.empresa|brl_compact, icon_name="building-2") %}Não deduz, mas soma no plano{% endcall %}
-    {% call stat("Falta para o limite", pv.falta|brl_compact, icon_name="hourglass", value_tone="up" if pv.ajuda else "") %}{% if pv.ajuda %}Economia de {{ pv.economia_completar|brl }} ({{ pv.economia_por_real|pct(1, False) }} do aporte){% elif pv.falta %}Não reduz o imposto este ano{% else %}Limite atingido{% endif %}{% endcall %}
-  </section>
-  {% if pv.falta and not pv.ajuda %}<p class="card-note">Com o limite completo, o modelo completo ainda não fica melhor que o simplificado: aportar no PGBL não reduz o IR deste ano. O VGBL não deduz, mas também não tributa os aportes no resgate.</p>{% endif %}
-  {% if pv.vgbl %}<p class="card-note">Aportes em VGBL no ano: {{ pv.vgbl|brl }} (não deduzem).</p>{% endif %}
-  <p class="card-note">O aporte precisa ser pago até 31/12. O PGBL adia o imposto: no resgate, tudo (aportes e rendimentos) é tributado.</p>
-  <form method="get" action="/imposto-de-renda" class="toolbar">
-    <input type="hidden" name="ano" value="{{ ano }}">
-    <label class="field">Simular aporte extra (R$)<input name="pgbl_extra" inputmode="decimal" value="{{ (pgbl_extra|brl)[3:] if pgbl_extra else '' }}" placeholder="Ex.: 5.000"></label>
-    <button class="btn btn-sm" type="submit">Simular</button>
-    {% if pgbl_extra %}<a class="btn btn-sm" href="/imposto-de-renda?ano={{ ano }}">Limpar</a>{% endif %}
-  </form>
-  <form method="post" action="/imposto-de-renda/previdencia-oficial" class="toolbar">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="ano" value="{{ ano }}">
-    <label class="field">Contribui para a previdência oficial?
-      <select name="value">
-        <option value="auto" {% if profile.contribui_previdencia_oficial is none %}selected{% endif %}>Pelas fontes de renda</option>
-        <option value="sim" {% if profile.contribui_previdencia_oficial == 1 %}selected{% endif %}>Sim (INSS, regime próprio ou aposentado)</option>
-        <option value="nao" {% if profile.contribui_previdencia_oficial == 0 %}selected{% endif %}>Não</option>
-      </select></label>
-    <button class="btn btn-sm" type="submit">Salvar</button>
-  </form>
-</section>
+{% endcall %}
 {% endif %}
 
 <section class="grid">

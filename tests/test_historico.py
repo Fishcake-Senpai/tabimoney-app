@@ -54,7 +54,7 @@ def test_patrimonio_nao_inventa_saldo_antes_da_cobertura(historico, client):
     points = payload(client.get('/'), 'data-net-worth')
     assert points[0]['d'] == '2025-10-01'
     assert points[0]['nw'] == 112000
-    assert 'Histórico do patrimônio disponível desde' in client.get('/').text
+    assert 'O histórico começa em' in client.get('/').text
 
 
 def test_cartao_recem_conectado_sem_movimentos_nao_corta_patrimonio(historico, client):

@@ -1,19 +1,14 @@
 {% extends "base.html" %}
-{% from "_ui.html" import icon, stat, chip, badge %}
+{% from "_ui.html" import answer, icon, stat, chip, badge %}
 {% block title %}IR · Declaração{% endblock %}
 {% block content %}
 {% include "_ir_head.html" %}
 
-<div class="hero-row">
-  <div class="hero">
-    <div class="hero-label">Declaração {{ dec.exercicio }} · ano-calendário {{ ano }}</div>
-    <div class="hero-value money">{{ dec.resumo.devido|brl_hero }}</div>
-    <div class="hero-meta">
-      <span>Modelo {{ dec.resumo.modelo }}</span>
-      {% if dec.resumo.resultado == "restituir" %}{{ chip("Restituição de " ~ (-dec.resumo.saldo)|brl, "up") }}{% elif dec.resumo.resultado == "pagar" %}{{ chip("A pagar: " ~ dec.resumo.saldo|brl, "down") }}{% endif %}
-      {% if dec.resumo.pendencias_bolsa %}{{ chip(dec.resumo.pendencias_bolsa|plural("pendência na bolsa", "pendências na bolsa"), "warn", "triangle-alert") }}{% endif %}
-    </div>
-  </div>
+{{ answer(frase) }}
+<div class="hero-meta answer-meta">
+  <span>Modelo {{ dec.resumo.modelo }}</span>
+  {% if dec.resumo.resultado == "restituir" %}{{ chip("Restituição de " ~ (-dec.resumo.saldo)|brl, "up") }}{% elif dec.resumo.resultado == "pagar" %}{{ chip("A pagar: " ~ dec.resumo.saldo|brl, "down") }}{% endif %}
+  {% if dec.resumo.pendencias_bolsa %}{{ chip(dec.resumo.pendencias_bolsa|plural("pendência na bolsa", "pendências na bolsa"), "warn", "triangle-alert") }}{% endif %}
 </div>
 
 <div class="notice">

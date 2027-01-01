@@ -16,7 +16,7 @@ também mostra quanto o bem valorizou ou perdeu.
 
 O valor pode ficar fixo até você mudar, seguir uma taxa por mês ou por ano, ou vir de uma avaliação da IA.
 
-O Início mostra o patrimônio financeiro e, ao lado, o **total com bens**. Remover um bem o tira do total.
+No Início, o cartão **Bens** mostra o valor deles e o total junto com o patrimônio financeiro. Remover um bem o tira do total.
 
 ## Avaliação pela IA
 
@@ -27,7 +27,7 @@ Com um agente [conectado](ia.md), peça “quanto vale meu apartamento hoje?” 
 - **Veículos:** o agente consulta a FIPE em mais de uma fonte. O app calcula o IPVA do estado, a depreciação e o custo
   total por mês.
 
-A tela guarda o laudo, as fontes e o histórico de avaliações. É uma estimativa para acompanhar o patrimônio e não
+Cada bem tem um cartão com o valor, a faixa de mercado e a confiança. Clique nele para abrir o detalhe, que guarda o laudo, as fontes e o histórico de avaliações. É uma estimativa para acompanhar o patrimônio e não
 substitui o laudo de um profissional. O roteiro orienta o agente a não enviar endereço completo, placa ou CPF nas
 buscas.
 

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_ui.html" import page_tools, icon, stat, delta_chip, chip, invest_tabs, empty %}
+{% from "_ui.html" import page_tools, answer, icon, stat, delta_chip, chip, invest_tabs, empty %}
 {% block title %}Renda fixa{% endblock %}
 {% block content %}
 <div class="page-head"><div><h1>Investimentos</h1></div>{{ page_tools() }}</div>
@@ -12,17 +12,13 @@
   <div class="actions"><a class="btn btn-primary" href="/importar">Importar</a></div>
 </div>
 {% else %}
-<div class="hero-row">
-  <div class="hero">
-    <div class="hero-label">Renda fixa · {{ totals.count|plural("título", "títulos") }}</div>
-    <div class="hero-value money">{{ totals.gross|brl_hero }}</div>
-    <div class="hero-meta">{{ delta_chip(totals.gain, totals.gain_pct) }}{% if totals.gain is not none %}<span>de rendimento sobre o aplicado</span>{% endif %}<span>· líquido de IR <span class="money">{{ totals.net|brl_compact }}</span></span></div>
-  </div>
-</div>
+{{ answer(frase) }}
 
 <section class="stats">
-  {% call stat("Aplicado", totals.invested|brl_compact if totals.invested else "—", icon_name="piggy-bank") %}Onde a origem informa{% endcall %}
-  {% call stat("Próximo vencimento", totals.next.maturity|date_br if totals.next else "—", icon_name="calendar-clock") %}{% if totals.next %}{{ totals.next.name }} · em {{ totals.next.days_to_maturity|plural("dia", "dias") }}{% else %}Sem vencimentos{% endif %}{% endcall %}
+  {% call stat("Aplicado", totals.invested|brl_compact if totals.invested else "—") %}Onde a origem informa{% endcall %}
+  {% call stat("Rendimento", totals.gain|brl_compact if totals.gain is not none else "—", value_tone=totals.gain|tone) %}{% if totals.gain_pct is not none %}{{ totals.gain_pct|pct }} sobre o aplicado{% else %}Sem o valor aplicado{% endif %}{% endcall %}
+  {% call stat("Líquido de IR", totals.net|brl_compact) %}Se resgatasse hoje{% endcall %}
+  {% call stat("Próximo vencimento", totals.next.maturity|date_br if totals.next else "—") %}{% if totals.next %}{{ totals.next.name }} · em {{ totals.next.days_to_maturity|plural("dia", "dias") }}{% else %}Sem vencimentos{% endif %}{% endcall %}
 </section>
 
 <section class="grid">

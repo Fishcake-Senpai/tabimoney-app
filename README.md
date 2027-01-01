@@ -27,7 +27,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/imagens/inicio-escuro.png">
-  <img alt="Início do Tabimoney: patrimônio, saldo livre até o salário, gastos do mês, investimentos e bens" src="docs/imagens/inicio.png">
+  <img alt="Início do Tabimoney: quanto você tem, a evolução do patrimônio, saldo livre até o salário, gastos do mês e bens" src="docs/imagens/inicio.png">
 </picture>
 
 <p align="center"><sub>Todas as imagens usam a demonstração, com dados fictícios. Ela vem no app, para você testar antes de conectar qualquer banco.</sub></p>
@@ -35,7 +35,8 @@
 ## Por que o Tabimoney
 
 O app do banco mostra só aquele banco. A planilha mostra tudo, desde que você a preencha. O Tabimoney busca
-extratos, faturas e carteira sozinho, soma seus bens e estima o imposto do ano.
+extratos, faturas e carteira sozinho, soma seus bens e estima o imposto do ano. Cada tela abre com uma frase que
+responde à pergunta principal; os números vêm depois.
 
 - **Tudo junto.** Os bancos sincronizam uma vez por dia pelo Open Finance. Se preferir, importe arquivos do Nubank,
   da B3, OFX ou CSV.
@@ -64,7 +65,14 @@ Ações, FIIs, ETFs, renda fixa, previdência e caixinhas em uma carteira só, c
 comparada ao CDI e ao Ibovespa. Você define as metas e o app calcula onde o próximo aporte faz mais diferença, sem
 precisar vender nada.
 
-![Investimentos: total, evolução, classes e sugestão do próximo aporte](docs/imagens/investimentos.png)
+![Investimentos: total, rentabilidade contra o CDI, metas e próximo aporte](docs/imagens/investimentos.png)
+
+## O que precisa de mim hoje?
+
+**Revisar** junta tudo em uma lista, com o que tem prazo primeiro: autorização do banco vencendo, DARF, conta atrasada,
+meta em risco. Cada item vem com o botão que leva à solução.
+
+![Revisar: itens com prazo e para conferir, cada um com o seu botão](docs/imagens/revisar.png)
 
 ## E tem mais
 
@@ -72,7 +80,7 @@ precisar vender nada.
 |---|---|
 | **Impostos** | Estimativa do ano, modelo completo ou simplificado, limite do PGBL, imposto da bolsa, deduções e um roteiro da declaração. |
 | **Bens** | Imóveis e veículos no patrimônio, com IPTU, IPVA e seguro. A sua IA pode pesquisar o valor de mercado e gravar um laudo. |
-| **Revisar** | Uma lista só com o que pede atenção: conta atrasada, meta em risco, autorização do banco vencendo, transferência sem par. |
+| **Busca geral** | `Ctrl+K` (`⌘K` no Mac) acha telas, lançamentos, ativos, contas fixas e bens. A busca roda no seu computador. |
 | **Fundamentos** | Balanços direto da CVM, indicadores e avisos sobre as empresas da sua carteira. |
 | **Gestão a dois** | As contas do casal juntas ou por pessoa. O Pix entre vocês não vira receita nem despesa. |
 | **Backup** | Cópia automática toda semana. Com uma senha, ela abre em outro computador e leva os comprovantes. |

@@ -71,14 +71,21 @@ Reimportar o mesmo arquivo não duplica nada. A tabela completa está em
 | **Revisar** | Tudo o que pede atenção: pendências, avisos dos ativos, sugestões e análises da IA, versão nova. |
 | **Casa** (pé do menu) | Trocar de titular, sincronizar, configurações, atualizações e encerrar. |
 | **Configurações** (menu Casa) | Conexões, titulares, categorias, regras, atualizações, tema e conexão com a IA. |
+| **Buscar** (lupa no alto de cada tela) | Achar uma tela, um lançamento, um ativo, uma categoria, uma conta fixa, um bem ou uma análise. |
 | **Adicionar** (alto de cada tela) | Importar arquivo, novo lançamento, conta fixa, bem ou aporte na previdência. |
 
-O número ao lado de **Revisar** diz quantas coisas pedem atenção. Em **Revisar › Pendências** ficam as divergências de
+Cada tela abre com uma frase que responde à pergunta principal dela, como “Você gastou R$ 922 em janeiro. Cabem
+R$ 261 por dia até o fim do mês.”.
+
+O número ao lado de **Revisar** soma tudo o que está esperando você; a tela agrupa por assunto (com prazo, para
+conferir e sugestões da IA), cada um com o botão que resolve. Em **Revisar › Pendências** ficam as divergências de
 conciliação, as transferências próprias sem o outro lado e os avisos dos ativos. No celular, Bens, Impostos e o menu
 Casa ficam em **Mais**.
 
 ## Dicas para começar bem
 
+- **Busque em vez de procurar:** `Ctrl+K` (no Mac, `⌘K`) abre a busca em qualquer tela. Ao digitar, ela já mostra as
+  telas; `Enter` procura em tudo. A busca roda no seu computador.
 - **Esconda os valores** com o ícone de olho quando estiver em um lugar público. O app lembra a preferência.
 - **Cadastre a outra pessoa da casa** em **Configurações › Titulares** antes de conectar as contas dela. O seletor
   **Casa / pessoa** no menu Casa filtra todas as telas.

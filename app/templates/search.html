@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% from "_ui.html" import page_tools, icon, cat_icon, answer, empty %}
+{% block title %}Busca{% endblock %}
+{% block content %}
+<div class="page-head titled"><div><h1>Busca</h1></div>{{ page_tools() }}</div>
+<form method="get" action="/buscar" role="search" class="search-page">
+  <label class="search">{{ icon("search") }}<input type="search" name="q" value="{{ result.termo }}" maxlength="120" placeholder="Lançamento, ativo, categoria ou tela" aria-label="Buscar em tudo"></label>
+  <button class="btn btn-primary" type="submit">Procurar</button>
+</form>
+{% if result.grupos %}
+{% for g in result.grupos %}
+<section class="card card-flush search-group">
+  <div class="card-head"><h2 class="card-title">{{ g.title }}</h2>{% if g.more %}<a class="link" href="{{ g.more.href }}">{{ g.more.text }} {{ icon("arrow-right") }}</a>{% endif %}</div>
+  <div class="rows">
+    {% for i in g["items"] %}
+    <a class="row" href="{{ i.href }}">
+      {% if i.category is defined %}{{ cat_icon(i.category) }}{% else %}<span class="row-icon">{{ icon(i.icon) }}</span>{% endif %}
+      <span class="row-main"><span class="row-title">{{ i.title }}</span>{% if i.sub %}<span class="row-sub">{{ i.sub }}</span>{% endif %}</span>
+      {% if i.value or i.end %}<span class="row-end">{% if i.value %}<b class="money{% if i.up %} up{% endif %}">{{ i.value }}</b>{% endif %}{% if i.end %}<small>{{ i.end }}</small>{% endif %}</span>{% endif %}
+    </a>
+    {% endfor %}
+  </div>
+</section>
+{% endfor %}
+{% elif result.termo|length >= 2 %}
+<section class="card">{{ empty("search", "Nada com “" ~ result.termo ~ "”. Tente outro nome, um valor ou o código de um ativo.") }}</section>
+{% else %}
+<section class="card card-flush">
+  <div class="card-head"><h2 class="card-title">Ir para</h2></div>
+  <div class="rows">{% for titulo, href, icone, _ in telas[:8] %}<a class="row" href="{{ href }}"><span class="row-icon">{{ icon(icone) }}</span><span class="row-main"><span class="row-title">{{ titulo }}</span></span></a>{% endfor %}</div>
+</section>
+<p class="footnote">Com duas letras ou mais, a busca olha lançamentos, ativos, categorias, contas fixas, renda fixa, bens, análises e telas.</p>
+{% endif %}
+{% endblock %}
