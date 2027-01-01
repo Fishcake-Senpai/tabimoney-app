@@ -54,7 +54,7 @@ EQUIVALENTE_CLI: dict[str, str] = {
     "gastos_ignorar": "gastos ignorar", "gastos_exportar_csv": "gastos exportar-csv",
     "importacao_desfazer": "importacao desfazer ID", "pendencia_dispensar": "pendencia dispensar TIPO CHAVE",
     "contas_fixas_listar": "contas-fixas listar", "contas_fixas_salvar": "contas-fixas salvar",
-    "contas_fixas_remover": "contas-fixas remover ID",
+    "contas_fixas_remover": "contas-fixas remover ID", "proximos_dias": "proximos-dias",
     "orcamento_mostrar": "orcamento mostrar", "orcamento_contexto": "orcamento contexto",
     "orcamento_definir": "orcamento definir", "orcamento_remover": "orcamento remover",
     "orcamento_importar_recomendacoes": "orcamento importar-recomendacoes ARQUIVO",
@@ -470,6 +470,12 @@ def registrar(server: MCPServer, sessao: Sessao) -> None:  # noqa: C901 - uma li
     ) -> CallToolResult:
         """Lista as contas fixas cadastradas e a agenda do mês (pago, pendente, atrasado) após baixa automática."""
         return sessao.rodar(ctx, LEITURA, lambda m: op.contas_fixas_listar(mes, member=m), titular, True)
+
+    @tool(LEITURA, "Próximos dias")
+    def proximos_dias(ctx: Context, titular: Titular = None) -> CallToolResult:
+        """Quanto do saldo em conta está livre até o próximo salário: faturas, parcelas, contas fixas, DARF e salário
+        previstos em 60 dias, assinaturas e o que subiu de preço."""
+        return sessao.rodar(ctx, LEITURA, lambda m: op.proximos_dias(member=m), titular, True)
 
     @tool(ESCRITA, "Salvar conta fixa")
     def contas_fixas_salvar(

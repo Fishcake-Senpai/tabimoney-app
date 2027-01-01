@@ -891,3 +891,37 @@ def test_banco_com_autorizacao_vencendo_leva_as_conexoes(page: Page, base_url):
     page.locator(".main .inbox").get_by_role("link", name=re.compile("autorização vence em")).click()
     expect(page).to_have_url(base_url + "/configuracoes#open-finance")
     expect(page.locator("#open-finance")).to_contain_text("Com aviso")
+
+
+# ---------------------------------------------------------------- próximos dias
+
+def test_proximos_dias_grafico_periodo_e_vencimento(page: Page):
+    page.goto("/contas/proximos")
+    expect(page.locator(".answer")).to_contain_text("livres até o salário")
+    grafico = page.locator("[data-chart='upcoming'] svg")
+    expect(grafico.locator(".point-label")).to_have_text("menor saldo")
+    page.get_by_role("navigation", name="Período").get_by_role("link", name="60 dias").click()
+    expect(page).to_have_url(re.compile("dias=60"))
+    page.locator("#cartoes").get_by_role("button", name=re.compile("Nubank")).click()
+    janela = page.locator("dialog[open]")
+    janela.get_by_label("Dia do vencimento").fill("12")
+    janela.get_by_role("button", name="Salvar").click()
+    expect(page.locator("#cartoes")).to_contain_text("Dia 12, acertado por você")
+
+
+def test_proximos_dias_cabe_no_celular(page: Page):
+    page.set_viewport_size({"width": 390, "height": 844})
+    for caminho in ("/contas/proximos", "/revisar"):
+        page.goto(caminho)
+        assert page.evaluate("document.documentElement.scrollWidth") <= 390, caminho
+
+
+def test_assinatura_que_subiu_leva_as_cobrancas_e_aceita_o_preco(page: Page):
+    page.goto("/revisar")
+    aviso = page.locator(".main .inbox-item", has_text="Netflix.com subiu")
+    aviso.get_by_role("link", name="Ver cobranças").click()
+    expect(page.locator(".main")).to_contain_text("Netflix.com")
+    page.goto("/revisar")
+    aviso.get_by_role("button", name="Está certo").click()
+    expect(page.locator(".flash")).to_contain_text("Certo, este preço passa a ser o normal")
+    expect(aviso).to_have_count(0)

@@ -71,6 +71,7 @@ reversível*, **sensível** (`destructiveHint`; só com pedido explícito do usu
 | `gastos_exportar_csv` | escrita (grava um arquivo) | `financas gastos exportar-csv` |
 | `importacao_desfazer` | **sensível** | `financas importacao desfazer ID` |
 | `pendencia_dispensar` | escrita reversível | `financas pendencia dispensar TIPO CHAVE` |
+| `proximos_dias` | leitura | `financas proximos-dias` |
 | `contas_fixas_listar` | leitura | `financas contas-fixas listar` |
 | `contas_fixas_salvar` | escrita reversível | `financas contas-fixas salvar` |
 | `contas_fixas_remover` | **sensível** | `financas contas-fixas remover ID` |

@@ -11,6 +11,13 @@ base (sempre por migração automática) e o contrato da CLI.
 
 ## [Não lançado]
 
+## [0.25.0] - 2026-12-31
+
+### Adicionado
+- **Próximos dias**, em Gastos: quanto do saldo está livre até o próximo salário e quanto isso dá por dia, com faturas, parcelas, contas fixas, o que costuma sair todo mês, DARF e salário esperado, dia a dia. O Início mostra o resumo, e Revisar avisa quando o saldo não vai dar. Também no MCP (`proximos_dias`) e na CLI (`proximos-dias`).
+- **Aviso de assinatura que subiu de preço**, em Próximos dias e em Revisar, com quanto custa a mais por ano. **Está certo** aceita o preço novo.
+- **Faturas do cartão pelo Open Finance**: vencimento, fechamento e valor, nos bancos que informam. Nos outros, o vencimento é estimado pelos pagamentos e pode ser acertado em Próximos dias.
+
 ## [0.24.0] - 2026-12-31
 
 ### Adicionado
@@ -547,7 +554,8 @@ base (sempre por migração automática) e o contrato da CLI.
 - Carteira com preço médio e rentabilidade pelo método de cotas.
 - Base SQLite local com backup e restauração.
 
-[Não lançado]: https://github.com/Fishcake-Senpai/tabimoney-app/compare/v0.24.0...HEAD
+[Não lançado]: https://github.com/Fishcake-Senpai/tabimoney-app/compare/v0.25.0...HEAD
+[0.25.0]: https://github.com/Fishcake-Senpai/tabimoney-app/compare/v0.24.0...v0.25.0
 [0.24.0]: https://github.com/Fishcake-Senpai/tabimoney-app/compare/v0.23.2...v0.24.0
 [0.23.2]: https://github.com/Fishcake-Senpai/tabimoney-app/compare/v0.23.1...v0.23.2
 [0.23.1]: https://github.com/Fishcake-Senpai/tabimoney-app/compare/v0.23.0...v0.23.1

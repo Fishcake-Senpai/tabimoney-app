@@ -279,6 +279,32 @@ def _signed_event_quantity(event_type: str, raw_quantity: object) -> int:
     return 0
 
 
+def _write_bills(connection, account_id: int, credit_data: dict[str, Any], bills: list[dict[str, Any]]) -> None:
+    """Vencimento do cartão e faturas fechadas. O banco que não informa nesta sincronização não apaga o que já havia."""
+    due = _iso_day(credit_data.get("balanceDueDate"))
+    if due:
+        connection.execute("UPDATE financial_account SET card_due_date = ? WHERE id = ?", (due, account_id))
+    for bill in bills:
+        external_id, due = str(bill.get("id") or "")[:64], _iso_day(bill.get("dueDate"))
+        if (not external_id or not due or bill.get("totalAmount") is None
+                or str(bill.get("totalAmountCurrencyCode") or "BRL").upper() != "BRL"):
+            continue
+        connection.execute(
+            "INSERT INTO card_bill(account_id, external_id, due_date, close_date, amount_cents) VALUES (?, ?, ?, ?, ?) "
+            "ON CONFLICT(account_id, external_id) DO UPDATE SET due_date = excluded.due_date, "
+            "close_date = excluded.close_date, amount_cents = excluded.amount_cents",
+            (account_id, external_id, due, _iso_day(bill.get("billClosingDate")), api_amount_to_cents(bill.get("totalAmount"))),
+        )
+
+
+def _iso_day(value: object) -> str | None:
+    """O dia de uma data da origem, sem fuso (a Pluggy manda o vencimento à meia-noite)."""
+    try:
+        return date.fromisoformat(str(value or "")[:10]).isoformat()
+    except ValueError:
+        return None
+
+
 def _write_pluggy_data(
     connection, item_id: str, payload: PluggyData, run_id: int, institution: str,
     member_id: int = household.PRIMARY_ID, member_name: str | None = None,
@@ -332,6 +358,8 @@ def _write_pluggy_data(
                 (api_amount_to_cents(limit) if limit is not None else None,
                  api_amount_to_cents(available) if available is not None else None, account_id),
             )
+        if account_type == "CREDIT":
+            _write_bills(connection, account_id, credit_data, payload.bills_by_account.get(external_id, []))
         if account.get("balance") is not None:
             as_of = _day(account.get("updatedAt"), date.fromisoformat(snapshot_day))
             balance_cents = api_amount_to_cents(account.get("balance"))

@@ -62,6 +62,28 @@ Pagou R$ 200 no jantar e recebeu R$ 150 dos amigos? Em **Lançamentos**, clique 
   sem outra ligação, a sobra conta como antes.
 - O extrato e o saldo das contas não mudam. **Desligar** desfaz a ligação.
 
+## Próximos dias
+
+**Gastos › Próximos dias** responde quanto do saldo em conta está livre até o próximo salário. O app parte do saldo de
+hoje e desconta, dia a dia:
+
+- as faturas dos cartões, com as parcelas e assinaturas que ainda vão cair;
+- as contas fixas, inclusive as atrasadas, e o que costuma sair todo mês e você não cadastrou;
+- o DARF da bolsa ainda não pago.
+
+O salário é esperado pelo dia e pelo valor dos últimos meses. Sem salário nos lançamentos, a conta vale por 30 dias. O
+livre não desconta o gasto do dia a dia; por isso a tela diz quanto ele dá por dia. Se o saldo não vai dar, o aviso
+também aparece em **Revisar**.
+
+O vencimento da fatura vem do banco, quando ele informa pelo Open Finance. Quando não informa, o app estima pelo dia em
+que você costuma pagar. Em **Vencimento dos cartões**, o lápis acerta os dias de vencimento e de fechamento.
+
+### Assinatura que subiu de preço
+
+Quando uma cobrança mensal igual por pelo menos 3 meses fica mais cara, o app mostra o preço antigo, o novo e quanto
+isso custa a mais por ano. **Está certo** tira o aviso; se subir de novo, ele volta. Em assinaturas em dólar, vale o
+preço em dólar: a variação da cotação não conta como aumento.
+
 ## Contas fixas
 
 Em **Gastos › Planejamento › Contas fixas**, cadastre despesas ou receitas recorrentes (semanal, quinzenal, mensal, trimestral ou anual), com ajuste opcional para o próximo dia útil no fim de semana.
