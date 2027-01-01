@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_ui.html" import page_tools, icon, stat, delta_chip, chip, badge, ranges, hbars, invest_tabs, hint, empty %}
+{% from "_ui.html" import page_tools, answer, icon, stat, delta_chip, chip, badge, ranges, hbars, invest_tabs, hint, empty %}
 {% block title %}Ações e FIIs{% endblock %}
 {% block content %}
 <div class="page-head"><div><h1>Investimentos</h1></div>{{ page_tools() }}</div>
@@ -13,21 +13,16 @@
 </div>
 {% else %}
 {% set r12 = kpis.returns["12M"] %}
-<div class="hero-row">
-  <div class="hero">
-    <div class="hero-label">Ações e FIIs · {{ kpis.count|plural("ativo", "ativos") }}</div>
-    <div class="hero-value money">{{ kpis.value|brl_hero }}</div>
-    <div class="hero-meta">{{ delta_chip(kpis.day_cents, kpis.day_pct) }}<span>hoje</span>
-      {% if kpis.missing_quotes %}{{ chip(kpis.missing_quotes|plural("sem cotação", "sem cotação"), "down") }}{% endif %}
-      {% if kpis.stale_quotes %}{{ chip(kpis.stale_quotes|plural("cotação antiga", "cotações antigas"), "warn") }}{% endif %}
-    </div>
-  </div>
+{{ answer(frase) }}
+<div class="hero-meta answer-meta">{{ delta_chip(kpis.day_cents, kpis.day_pct) }}<span>hoje, em {{ kpis.count|plural("ativo", "ativos") }}</span>
+  {% if kpis.missing_quotes %}{{ chip(kpis.missing_quotes|plural("sem cotação", "sem cotação"), "down") }}{% endif %}
+  {% if kpis.stale_quotes %}{{ chip(kpis.stale_quotes|plural("cotação antiga", "cotações antigas"), "warn") }}{% endif %}
 </div>
 
 <section class="stats">
-  {% call stat("Resultado", kpis.unrealized|brl_signed if kpis.unrealized is not none else "—", icon_name="trending-up", value_tone=kpis.unrealized|tone) %}{% if kpis.unrealized_pct is not none %}<span class="{{ kpis.unrealized_pct|tone }}">{{ kpis.unrealized_pct|pct(1) }}</span> sobre <span class="money">{{ kpis.cost|brl_compact }}</span> investidos{% else %}Importe as negociações para ter o preço médio{% endif %}{% endcall %}
-  {% call stat("Rentabilidade em 12 meses", r12.twr|pct(1), icon_name="chart-line", value_tone=r12.twr|tone) %}CDI {{ r12.cdi|pct(1) }} · Ibovespa {{ r12.ibov|pct(1) }}{% endcall %}
-  {% call stat("Proventos em 12 meses", kpis.income_12m|brl_compact, icon_name="coins", href="/rendimentos") %}Yield {{ kpis.dy_12m|pct(1, False) }}{% endcall %}
+  {% call stat("Resultado", kpis.unrealized|brl_signed if kpis.unrealized is not none else "—", value_tone=kpis.unrealized|tone) %}{% if kpis.unrealized_pct is not none %}<span class="{{ kpis.unrealized_pct|tone }}">{{ kpis.unrealized_pct|pct(1) }}</span> sobre <span class="money">{{ kpis.cost|brl_compact }}</span> investidos{% else %}Importe as negociações para ter o preço médio{% endif %}{% endcall %}
+  {% call stat("Rentabilidade em 12 meses", r12.twr|pct(1), value_tone=r12.twr|tone) %}CDI {{ r12.cdi|pct(1) }} · Ibovespa {{ r12.ibov|pct(1) }}{% endcall %}
+  {% call stat("Proventos em 12 meses", kpis.income_12m|brl_compact, href="/rendimentos") %}Yield {{ kpis.dy_12m|pct(1, False) }}{% endcall %}
 </section>
 
 <section class="grid">

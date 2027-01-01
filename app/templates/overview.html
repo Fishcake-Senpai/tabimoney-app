@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_ui.html" import page_tools, icon, marca, stat, delta_chip, ranges, progress, cat_icon, empty %}
+{% from "_ui.html" import page_tools, icon, marca, answer, stat, ranges, cat_icon, empty %}
 {% block title %}Início{% endblock %}
 {% block content %}
 {% include "_update_banner.html" %}
@@ -33,45 +33,40 @@
   {{ page_tools() }}
 </div>
 
-<section class="grid">
-  <article class="card span-8 chart-block">
-    <div class="hero-row">
-      <div class="hero">
-        <div class="hero-label">Patrimônio financeiro</div>
-        <div class="hero-value money">{{ summary.net_worth|brl_hero }}</div>
-        <div class="hero-meta">{{ delta_chip(summary.change_30d, summary.change_30d_pct) }}<span>em 30 dias</span>{% if patrimonio_summary and patrimonio_summary.total_cents %}<span>· Total com bens: <b class="money">{{ ((summary.net_worth or 0) + patrimonio_summary.total_cents)|brl_compact }}</b></span>{% endif %}</div>
-      </div>
-      <div class="actions">
-        <div class="seg" data-view role="group" aria-label="Visão do gráfico">
-          <button type="button" data-value="total" aria-pressed="true">Total</button>
-          <button type="button" data-value="classes" aria-pressed="false">Por classe</button>
-        </div>
-        {{ ranges("12M", ("1M", "3M", "12M", "24M", "36M", "ALL")) }}
-      </div>
-    </div>
-    <div class="chart" data-chart="net-worth" data-height="{{ 345 if ahead.has_accounts and patrimonio_summary and patrimonio_summary.count else 240 }}"></div>
-    {% if history_coverage %}<p class="footnote">Histórico do patrimônio disponível desde {{ history_coverage|date_br }}. Antes disso, faltam os extratos das contas; os investimentos têm seu próprio histórico.</p>{% endif %}
-  </article>
+{{ answer(frase) }}
 
-  <div class="span-4 stack">
-    {% if ahead.has_accounts %}
-    {% call stat("Livre até o salário" if ahead.salary else "Livre em 30 dias", ahead.free|brl_whole, icon_name="calendar-clock", href="/contas/proximos", value_tone="down" if ahead.free < 0 else "") %}{{ ahead.payments|plural("pagamento", "pagamentos") }} até {{ ahead.until|day_month }}{% endcall %}
-    {% endif %}
-    {% if budget["items"] %}
-    {% set over = budget.total_spent > budget.total_limit %}
-    {% call stat("Gastos do mês", budget.total_spent|brl_whole ~ "", icon_name="wallet", href="/contas") %}{% if over %}<span class="down">Passou {{ (budget.total_spent - budget.total_limit)|brl_whole }} do orçamento</span>{% elif budget.per_day is not none %}Cabe <span class="money">{{ budget.per_day|brl_whole }}</span> por dia até o fim do mês{% else %}de {{ budget.total_limit|brl_whole }}{% endif %}{% endcall %}
-    {% else %}
-    {% call stat("Gastos do mês", summary.spend_month|brl_whole if summary.spend_month else "R$ 0", icon_name="wallet", href="/contas") %}{% if summary.spend_prev %}Mês passado: {{ summary.spend_prev|brl_whole }}{% else %}Sem orçamento definido{% endif %}{% endcall %}
-    {% endif %}
-    {% call stat("Investimentos", summary.invested|brl_compact, icon_name="trending-up", href="/investimentos") %}{% set r12 = kpis.returns["12M"] %}Ações e FIIs <span class="{{ r12.twr|tone }}">{{ r12.twr|pct(1) }}</span> em 12 meses{% endcall %}
-    {% call stat("Em conta", summary.cash|brl_compact, icon_name="landmark", href="/contas") %}{% if summary.card_due is not none %}Fatura atual {{ summary.card_due|brl_compact }}{% else %}Saldo das contas{% endif %}{% endcall %}
-    {% if patrimonio_summary and patrimonio_summary.count %}
-    {% call stat("Bens físicos", patrimonio_summary.total_cents|brl_compact, icon_name="building-2", href="/patrimonio") %}{{ patrimonio_summary.count }} {{ "bem" if patrimonio_summary.count == 1 else "bens" }}{% if patrimonio_summary.estimated_annual_carrying_cents %} · custos {{ patrimonio_summary.estimated_annual_carrying_cents|brl_compact }}/ano{% endif %}{% endcall %}
-    {% endif %}
+{% if summary.net_worth is not none %}
+<section class="open-chart chart-block" aria-label="Evolução do patrimônio financeiro">
+  <div class="chart" data-chart="net-worth" data-height="230"></div>
+  <p class="chart-foot" data-chart-foot></p>
+  <div class="actions">
+    {{ ranges("12M", ("1M", "3M", "12M", "24M", "36M", "ALL")) }}
+    <div class="seg" data-view role="group" aria-label="Visão do gráfico">
+      <button type="button" data-value="total" aria-pressed="true">Total</button>
+      <button type="button" data-value="classes" aria-pressed="false">Por classe</button>
+    </div>
   </div>
+  {% if history_coverage %}<p class="footnote">O histórico começa em {{ history_coverage|date_br }}. Antes disso, faltam os extratos das contas.</p>{% endif %}
+</section>
+{% endif %}
+
+<section class="stats tiles">
+  {% if ahead.has_accounts %}
+  {% call stat("Livre até o salário" if ahead.salary else "Livre em 30 dias", ahead.free|brl_whole, href="/contas/proximos", value_tone="down" if ahead.free < 0 else "") %}{{ ahead.payments|plural("pagamento", "pagamentos") }} até {{ ahead.until|day_month }}{% endcall %}
+  {% endif %}
+  {% if budget["items"] %}
+  {% call stat("Gastos do mês", budget.total_spent|brl_whole, href="/contas") %}{% if budget.total_spent > budget.total_limit %}<span class="down">{{ (budget.total_spent - budget.total_limit)|brl_whole }} acima do orçamento</span>{% elif budget.per_day is not none %}Cabem <span class="money">{{ budget.per_day|brl_whole }}</span> por dia{% else %}de {{ budget.total_limit|brl_whole }}{% endif %}{% endcall %}
+  {% else %}
+  {% call stat("Gastos do mês", summary.spend_month|brl_whole if summary.spend_month else "R$ 0", href="/contas") %}{% if summary.spend_prev %}Mês passado: {{ summary.spend_prev|brl_whole }}{% else %}Sem orçamento definido{% endif %}{% endcall %}
+  {% endif %}
+  {% call stat("Investimentos", summary.invested|brl_compact, href="/investimentos") %}{% set r12 = kpis.returns["12M"] %}Ações e FIIs <span class="{{ r12.twr|tone }}">{{ r12.twr|pct(1) }}</span> em 1 ano{% endcall %}
+  {% call stat("Em conta", summary.cash|brl_compact, href="/contas#contas") %}{% if summary.card_due is not none %}Fatura de {{ summary.card_due|brl_whole }}{% else %}Saldo das contas{% endif %}{% endcall %}
+  {% if patrimonio_summary and patrimonio_summary.count %}
+  {% call stat("Bens", patrimonio_summary.total_cents|brl_compact, href="/patrimonio") %}Com eles, {{ ((summary.net_worth or 0) + patrimonio_summary.total_cents)|brl_compact }}{% endcall %}
+  {% endif %}
 </section>
 
-<section class="grid">
+<section class="grid align-start">
   <article class="card card-flush span-8">
     <div class="card-head"><h2 class="card-title">Últimos lançamentos</h2><a class="link" href="/contas/lancamentos">Ver todos {{ icon("arrow-right") }}</a></div>
     {% if recent %}

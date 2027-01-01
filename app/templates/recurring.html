@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_ui.html" import page_tools, icon, gastos_tabs, stat, badge, modal, empty, cat_icon %}
+{% from "_ui.html" import page_tools, answer, icon, gastos_tabs, stat, badge, modal, empty, cat_icon %}
 {% block title %}Contas fixas{% endblock %}
 {% set status_map = {'pago': ('ok', 'Baixada'), 'pendente': ('warn', 'A vencer'), 'atrasado': ('err', 'Atrasada')} %}
 {% macro fixed_form(r=None) -%}
@@ -55,7 +55,7 @@
 
 {% block content %}
 <div class="page-head">
-  <div><h1>Gastos</h1><div class="sub">Contas fixas com baixa automática: quando a cobrança cai no extrato, ela substitui o previsto sem duplicar.</div></div>
+  <div><h1>Gastos</h1></div>
   <div class="actions">
     <form method="post" action="/contas/fixas/conciliar">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -74,10 +74,11 @@
   <div class="actions"><button class="btn btn-primary" type="button" data-dialog="dlg-nova-fixa">Cadastrar primeira conta fixa</button></div>
 </div>
 {% else %}
+{{ answer(frase) }}
 <section class="stats">
-  {{ stat("Previsto em " ~ (schedule.month|month_label), schedule.total_planned_cents|brl, schedule['items']|length|plural("ocorrência", "ocorrências"), "calendar-clock") }}
-  {{ stat("Já baixado", schedule.total_paid_cents|brl, schedule.count_paid|plural("paga", "pagas"), "circle-check", value_tone="up") }}
-  {{ stat("Ainda a vencer / atrasado", schedule.total_pending_cents|brl, (schedule.count_pending + schedule.count_overdue)|plural("pendente", "pendentes"), "clock", value_tone="down" if schedule.count_overdue else "") }}
+  {{ stat("Previsto em " ~ (schedule.month|month_label), schedule.total_planned_cents|brl, schedule['items']|length|plural("ocorrência", "ocorrências")) }}
+  {{ stat("Já baixado", schedule.total_paid_cents|brl, schedule.count_paid|plural("paga", "pagas"), value_tone="up") }}
+  {{ stat("Ainda a vencer / atrasado", schedule.total_pending_cents|brl, (schedule.count_pending + schedule.count_overdue)|plural("pendente", "pendentes"), value_tone="down" if schedule.count_overdue else "") }}
 </section>
 
 <section class="grid">
@@ -140,6 +141,7 @@
     </div>
   </article>
 </section>
+<p class="footnote">Quando a cobrança cai no extrato, ela dá baixa sozinha no previsto, sem duplicar.</p>
 {% endif %}
 
 {% call modal("nova-fixa", "Nova conta fixa") %}{{ fixed_form() }}{% endcall %}

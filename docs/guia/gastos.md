@@ -5,10 +5,11 @@ O Tabimoney foi feito para responder três perguntas: **para onde foi o dinheiro
 
 ## Início
 
-A página inicial reúne o retrato do mês:
+A página inicial abre com uma frase: quanto você tem e quanto isso mudou em 30 dias. Abaixo vêm:
 
-- patrimônio total e variação em 30 dias, com a evolução por total ou por classe;
-- gastos do mês contra o orçamento e quanto ainda cabe por dia;
+- a linha do patrimônio, com o valor no começo do período e quanto mudou até hoje (em **Total** ou **Por classe**);
+- quanto está livre até o próximo salário;
+- gastos do mês e quanto ainda cabe por dia no orçamento;
 - total investido e a variação do dia;
 - saldo em conta e fatura do cartão;
 - últimos lançamentos;
@@ -18,7 +19,8 @@ Use o seletor **Casa / pessoa** no menu Casa para ver só as contas de um titula
 
 ## Gastos › Resumo
 
-O resumo mostra o gasto do mês por categoria, com seletor de mês. Ao lado, **O que mudou** lista as categorias que
+A frase do alto diz quanto você gastou e quanto ainda cabe por dia; a barra logo abaixo compara o gasto com o
+orçamento e o risco nela marca em que ponto do mês você está. O resumo mostra o gasto do mês por categoria, com seletor de mês. Ao lado, **O que mudou** lista as categorias que
 variaram mais de 15% e R$ 50 em relação à média recente.
 
 O botão **Mês a mês** abre uma tabela com os últimos 6 meses fechados e o mês corrente, com:
@@ -27,7 +29,7 @@ O botão **Mês a mês** abre uma tabela com os últimos 6 meses fechados e o m�
 - a variação dos últimos 3 meses contra os 3 anteriores;
 - o total de receitas, despesas e o que sobrou.
 
-Em **Entrou e saiu** dá para comparar receitas e despesas em 6M, 12M, 24M, 36M ou todo o histórico.
+O quadro com o que **entrou**, **saiu** e **sobrou** compara receitas e despesas em 6M, 12M, 24M, 36M ou em todo o histórico.
 
 ## Lançamentos e categorias
 
@@ -36,7 +38,7 @@ Em **Gastos › Lançamentos**, você pode:
 - buscar por nome, categoria, conta, nota ou valor no histórico inteiro, e filtrar por categoria, conta, período e valor;
 - usar **Adicionar › Novo lançamento** para registrar dinheiro vivo, reembolsos ou ajustes à mão (com sugestão de descrição pelo histórico);
 - clicar em um lançamento para editar descrição, data, valor, categoria, nota, anexar **comprovantes** (PDF ou imagem, salvos localmente) ou marcar como **Fora do resultado** (conta no saldo, sai de gastos/receitas) ou **Ignorado** (some de saldos e relatórios; use **Mostrar ignorados** para rever);
-- selecionar vários lançamentos para **recategorizar em lote**, ignorar, tirar do resultado ou exportar os selecionados em CSV;
+- clicar em **Selecionar** e marcar vários lançamentos para **recategorizar em lote**, ignorar, tirar do resultado ou exportar os selecionados em CSV;
 - clicar em **Exportar CSV** para baixar o extrato filtrado em formato compatível com planilhas.
 
 A ordem de prioridade da categoria é:

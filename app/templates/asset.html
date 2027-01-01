@@ -25,9 +25,9 @@
   </div>
 </div>
 <section class="stats">
-  {% call stat("Preço médio", asset.average_price|brl, icon_name="calculator") %}Custo <span class="money">{{ asset.cost|brl_compact }}</span>{% if asset.cost_status == 'estimated' %} · <span class="warn">estimado</span>{% endif %}{% endcall %}
-  {% call stat("Proventos", asset.income|brl_compact, icon_name="coins") %}12 meses {{ asset.income_12m|brl_compact }} · YoC {{ asset.yoc|pct(2, False) }}{% endcall %}
-  {% call stat("Faixa de 52 semanas", (asset.low52|brl)[3:] ~ " – " ~ (asset.high52|brl)[3:], icon_name="chart-column") %}{{ asset.from_high|pct(1) }} da máxima{% endcall %}
+  {% call stat("Preço médio", asset.average_price|brl) %}Custo <span class="money">{{ asset.cost|brl_compact }}</span>{% if asset.cost_status == 'estimated' %} · <span class="warn">estimado</span>{% endif %}{% endcall %}
+  {% call stat("Proventos", asset.income|brl_compact) %}12 meses {{ asset.income_12m|brl_compact }} · YoC {{ asset.yoc|pct(2, False) }}{% endcall %}
+  {% call stat("Faixa de 52 semanas", (asset.low52|brl)[3:] ~ " – " ~ (asset.high52|brl)[3:]) %}{{ asset.from_high|pct(1) }} da máxima{% endcall %}
 </section>
 <section class="grid">
   <article class="card span-8">

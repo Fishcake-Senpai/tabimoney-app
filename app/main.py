@@ -26,7 +26,7 @@ from app.mcp_server import instalar as mcp_instalar
 from app.security import delete_secret, get_secret, save_secret, vault_name
 from app import __version__
 from app.services import (
-    analytics, atualizador, budgets, conexoes, copias, fundamentals, household, investor_profile, patrimonio, pension,
+    analytics, atualizador, budgets, busca, conexoes, copias, frases, fundamentals, household, investor_profile, patrimonio, pension,
     recommendations, recurring, refunds, relatorio, spending, targets, transactions as tx_service, upcoming, updates,
 )
 from app.services.categories import CATEGORY_ICON_CHOICES, INCOME_CATEGORIES, INTERNAL_CATEGORIES, category_icon
@@ -230,6 +230,7 @@ templates.env.filters["tx_title"] = tx_title
 templates.env.filters["refund_summary"] = refunds.summary
 templates.env.filters["month_long"] = month_long
 templates.env.globals["long_date"] = long_date
+templates.env.globals["telas"] = busca.TELAS
 # ícone escolhido de cada categoria do usuário: lido uma vez por página em _render (o template renderiza na hora)
 _CUSTOM_ICONS: contextvars.ContextVar[dict[str, str]] = contextvars.ContextVar("custom_icons", default={})
 
@@ -374,7 +375,7 @@ def _pending_items() -> list[dict[str, object]]:
         advice = budgets.latest_advice()
         open_advice = [i for i in advice["items"] if i["applicable"]] if advice else []
         if open_advice:
-            items.append({"icon": "sparkles", "tone": "up", "href": "/recomendacoes", "count": len(open_advice),
+            items.append({"icon": "sparkles", "tone": "up", "group": "ia", "href": "/recomendacoes", "count": len(open_advice),
                           "title": plural(len(open_advice), "sugestão da IA", "sugestões da IA") + " para o orçamento",
                           "sub": advice["title"]})
         return items
@@ -504,6 +505,8 @@ def overview(request: Request):
     return _page(
         request, "overview.html", summary=summary, kpis=kpis, budget=budget,
         patrimonio_summary=patrimonio_summary,
+        frase=frases.inicio(summary["net_worth"], summary["change_30d"], household.member(member)["name"] if member else None,
+                            patrimonio_summary["total_cents"]),
         ahead=upcoming.forecast(member), display_name=db.get_setting("display_name"), attention=_inbox(member)["items"],
         recent=[t for t in transactions if t["category"] not in INTERNAL_CATEGORIES][:6],
         chart_series=[{k: p[k] for k in ("d", "eq", "fi", "pv", "cash", "debt", "nw")} for p in series],
@@ -517,17 +520,17 @@ def _attention(budget: dict, kpis: dict, member: int | None = None) -> list[dict
     items = _pending_items()
     if copy := copias.problem():
         items.insert(0, {"icon": "database", "tone": "down", "href": "/configuracoes#dados", **copy})
-    items[:0] = [{"icon": "landmark", "href": "/configuracoes#open-finance", **p} for p in conexoes.problems()]
+    items[:0] = [{"icon": "landmark", "group": "prazo", "href": "/configuracoes#open-finance", **p} for p in conexoes.problems()]
     late = recurring.overdue(member)
     if late:
         names = list(dict.fromkeys(i["description"] for i in late))
-        items.insert(0, {"icon": "calendar-clock", "tone": "down", "href": f"/contas/fixas?mes={late[0]['due_date'][:7]}",
+        items.insert(0, {"icon": "calendar-clock", "tone": "down", "group": "prazo", "href": f"/contas/fixas?mes={late[0]['due_date'][:7]}",
                          "count": len(late), "title": plural(len(late), "conta fixa atrasada", "contas fixas atrasadas"),
                          "sub": ", ".join(names[:3]) + (" e outras" if len(names) > 3 else "")})
     ahead = upcoming.forecast(member)
     if ahead["has_accounts"] and ahead["negative_date"]:
         short = ahead["free"] < 0
-        items.insert(0, {"icon": "calendar-clock", "tone": "down", "href": "/contas/proximos",
+        items.insert(0, {"icon": "calendar-clock", "tone": "down", "group": "prazo", "href": "/contas/proximos",
                          "title": f"Vão faltar {brl_whole(-ahead['free'])} " + ("antes do salário" if ahead["salary"] else "nos próximos 30 dias")
                          if short else f"O saldo fica negativo em {day_month(ahead['negative_date'])}",
                          "sub": f"O saldo fica negativo em {day_month(ahead['negative_date'])}" if short
@@ -566,18 +569,18 @@ def _ir_attention() -> list[dict[str, str]]:
                 rv = ir_renda_variavel.apurar(member["id"], today.year if today.month > 1 else today.year - 1, today)
                 for darf in rv["darfs"]:
                     if darf["pago"] is None and darf["vencimento"] and darf["vencimento"] >= today.isoformat():
-                        items.append({"icon": "receipt", "tone": "warn", "href": f"/imposto-de-renda/acoes?ano={darf['mes'][:4]}",
+                        items.append({"icon": "receipt", "tone": "warn", "group": "prazo", "href": f"/imposto-de-renda/acoes?ano={darf['mes'][:4]}",
                                       "title": f"DARF de {brl(darf['darf'])} vence em {date_br(darf['vencimento'])}",
                                       "sub": f"Bolsa, {month_long(darf['mes'])}" + (f" · {member['name']}" if household.is_shared() else "")})
             if today.month >= 10:
                 est = ir_estimador.estimar(household.PRIMARY_ID, today.year, hoje=today)
                 prev = est["previdencia"]
                 if est["tem_fontes"] and prev["ajuda"] and prev["falta"]:
-                    items.append({"icon": "piggy-bank", "tone": "up", "href": "/imposto-de-renda#previdencia",
+                    items.append({"icon": "piggy-bank", "tone": "up", "group": "prazo", "href": "/imposto-de-renda#previdencia",
                                   "title": f"Faltam {brl(prev['falta'])} de PGBL para o limite",
                                   "sub": f"Aportar até 31/12 reduz o IR em cerca de {brl(prev['economia_completar'])}"})
             if 3 <= today.month <= 5:
-                items.append({"icon": "file-text", "tone": "", "href": "/imposto-de-renda/declaracao",
+                items.append({"icon": "file-text", "tone": "", "group": "prazo", "href": "/imposto-de-renda/declaracao",
                               "title": f"Declaração {today.year} aberta", "sub": "Veja o passo a passo ficha por ficha"})
         except Exception:  # noqa: BLE001 - o IR nunca pode derrubar o Início
             return []
@@ -623,7 +626,7 @@ def investments_page(request: Request):
     return _page(
         request, "investments.html", kpis=kpis, total=total, fixed=fixed, pension=pension_total, classes=classes,
         snap=snap, plan=targets.contribution_plan(snap, suggested) if snap["configured"] else [], suggested=suggested,
-        movers=movers, has_assets=bool(total),
+        movers=movers, has_assets=bool(total), frase=frases.investimentos(total, kpis["returns"]["12M"]),
         chart_series=[{"d": p["d"], "eq": p["eq"], "fi": p["fi"], "pv": p.get("pv") or 0} for p in series
                       if p["eq"] or p["fi"] or p.get("pv")],
     )
@@ -647,7 +650,7 @@ def portfolio(request: Request, vista: str = ""):
     series = book.series(full_history=True)
     held = [a for a in assets if a["qty"] > analytics.QTY_EPSILON]
     return _page(
-        request, "portfolio.html", assets=held, closed_assets=[a for a in assets if a["qty"] <= analytics.QTY_EPSILON], kpis=kpis,
+        request, "portfolio.html", frase=frases.carteira(kpis["value"], kpis["unrealized"]), assets=held, closed_assets=[a for a in assets if a["qty"] <= analytics.QTY_EPSILON], kpis=kpis,
         allocation=_by_class(held),
         view_mode="fundamentos" if vista == "fundamentos" else "posicoes",
         fund=fundamentals.portfolio_fundamentals(assets), fund_alerts=fundamentals.alerts(),
@@ -705,6 +708,7 @@ def targets_page(request: Request, aporte: str = ""):
         amount = suggested
     return _page(
         request, "targets.html", snap=snap, plan=targets.contribution_plan(snap, amount or 0), amount=amount,
+        frase=frases.metas(snap),
         suggested=suggested, recommendation=recommendations.get(), profile=investor_profile.load(member),
         horizons=investor_profile.HORIZONS, goals=investor_profile.GOALS,
     )
@@ -774,7 +778,31 @@ def save_region(request: Request, csrf_token: str = Form(...), ticker: str = For
 @app.get("/revisar", response_class=HTMLResponse)
 def review_page(request: Request):
     """Tudo o que pede um olhar: a mesma lista do Início, com o caminho para resolver cada item."""
-    return _page(request, "review.html", attention=_inbox(_member(request))["items"])
+    items = _inbox(_member(request))["items"]
+    advice = budgets.latest_advice() if any(i.get("group") == "ia" for i in items) else None
+    groups = [(title, [{**i, "action": _review_action(i["href"])} for i in items if i.get("group", "conferir") == key])
+              for key, title in (("prazo", "Com prazo"), ("conferir", "Para conferir"), ("ia", "Sugestões da IA"))]
+    return _page(request, "review.html", attention=items, groups=[g for g in groups if g[1]], frase=frases.revisar(items),
+                 advice=[i for i in advice["items"] if i["applicable"]] if advice else [])
+
+
+REVIEW_ACTIONS = [  # o texto do botão pelo destino; o primeiro que casar vale
+    ("/contas/fixas", "Ver contas"), ("/contas/proximos", "Ver os dias"), ("/contas/orcamento", "Ver metas"),
+    ("/conciliacao#avisos", "Ver avisos"), ("/conciliacao", "Conferir"), ("/carteira", "Ver ativos"),
+    ("/imposto-de-renda/acoes", "Ver DARF"), ("/imposto-de-renda#previdencia", "Simular"),
+    ("/imposto-de-renda/declaracao", "Começar"), ("/configuracoes#dados", "Ver backup"),
+    ("/configuracoes#open-finance", "Ver conexão"),
+]
+
+
+def _review_action(href: str) -> str:
+    return next((text for start, text in REVIEW_ACTIONS if href.startswith(start)), "Ver")
+
+
+@app.get("/buscar", response_class=HTMLResponse)
+def search_page(request: Request, q: str = ""):
+    """Busca geral: a lupa de toda tela (e Ctrl+K) termina aqui. Tudo é procurado na base local."""
+    return _page(request, "search.html", result=busca.buscar(q, _member(request)))
 
 
 @app.get("/recomendacoes", response_class=HTMLResponse)
@@ -786,9 +814,11 @@ def recommendations_page(request: Request, id: int | None = None):
     if current:
         for portfolio in current["portfolios"]:
             portfolio["compare"] = recommendations.compare_with_holdings(portfolio, weights)
+    advice = budgets.latest_advice()
     return _page(
-        request, "recommendations.html", current=current, history=recommendations.history(), weights=weights,
-        advice=budgets.latest_advice(), advice_history=budgets.advice_history(),
+        request, "recommendations.html", current=current,
+        frase=frases.sugestoes(sum(1 for i in advice["items"] if i["applicable"]) if advice else 0, bool(advice or current)), history=recommendations.history(), weights=weights,
+        advice=advice, advice_history=budgets.advice_history(),
         budget=budgets.status(analytics.cash_transactions()),
         held={a["ticker"] for a in assets if a["qty"] > 0}, labels=recommendations.ACTION_LABELS,
         snap=targets.snapshot(book, assets),
@@ -855,6 +885,7 @@ def fixed_income_page(request: Request):
     )
     return _page(
         request, "fixed_income.html", products=products,
+        frase=frases.renda_fixa(total, gain if known else None, upcoming[0]["maturity"] if upcoming else None),
         reports=fundamentals.reports(subject_type="renda_fixa", limit=30),
         allocation=[{"label": k, "value": v, "pct": v / total} for k, v in sorted(by_type.items(), key=lambda i: -i[1])],
         totals={
@@ -898,7 +929,7 @@ def income_page(request: Request):
     last_rate = book.cdi[book.cdi_dates[-1]] if book.cdi_dates else None
     per_day = sum(a["balance"] * (last_rate or 0) / 100 * a["pct"] / 100 for a in accounts if a["balance"] > 0)
     return _page(
-        request, "income.html", credits=credits[:300], yields=list(reversed(yields)), chart=chart,
+        request, "income.html", frase=frases.proventos(prov_12m + cdi_12m, (prov_12m + cdi_12m) // 12), credits=credits[:300], yields=list(reversed(yields)), chart=chart,
         accounts=accounts, checks=list(reversed(book.yield_checks))[:12],
         by_asset=[{"label": k, "value": v, "pct": v / total_assets}
                   for k, v in sorted(by_asset.items(), key=lambda i: -i[1]) if total_assets],
@@ -943,8 +974,10 @@ def pension_page(request: Request):
     year = analytics.date.today().year
     ir_member = member if member is not None else household.PRIMARY_ID
     estimate = ir_estimador.estimar(ir_member, year)
+    summary = book.pension()
     return _page(
-        request, "pension.html", summary=book.pension(), entries=pension.entries(), plans=pension.plans(),
+        request, "pension.html", summary=summary,
+        frase=frases.previdencia(summary["total"], summary["gain"], summary["as_of"]) if summary["plans"] else None, entries=pension.entries(), plans=pension.plans(),
         plan_types=pension.PLAN_TYPES, regimes=pension.TAX_REGIMES, today=analytics.date.today().isoformat(),
         contributions=ir_estimador.aportes(member, year), suggestions=ir_estimador.sugestoes_aporte(member, year),
         pgbl=estimate["previdencia"], pgbl_sources=estimate["tem_fontes"], year=year,
@@ -1027,6 +1060,11 @@ def _ir_common(request: Request, ano: int, tab: str) -> dict[str, object]:
     }
 
 
+def _ir_who(common: dict[str, object]) -> str | None:
+    """O nome entra na frase só quando a casa tem mais de um titular: o imposto é por pessoa."""
+    return str(common["ir_member_name"]) if household.is_shared() else None
+
+
 def _cents_field(form, key: str, label: str, required: bool = False) -> int | None:
     return pension.parse_amount(str(form.get(key) or ""), label, required=required)
 
@@ -1041,7 +1079,7 @@ def ir_estimate_page(request: Request, ano: str = "", pgbl_extra: str = ""):
         extra = 0
     estimate = ir_estimador.estimar(member, year, extra)
     return _page(
-        request, "ir_estimate.html", **common, est=estimate, sources=ir_estimador.fontes(member, year),
+        request, "ir_estimate.html", **common, est=estimate, frase=frases.imposto(estimate, _ir_who(common)), sources=ir_estimador.fontes(member, year),
         dependents=ir_estimador.dependentes(member, year), profile=ir_estimador.perfil(member, year),
         source_kinds=ir_estimador.TIPOS_FONTE, regimes=ir_estimador.REGIMES_PJ, kinships=ir_estimador.PARENTESCOS,
         previous_sources=bool(ir_estimador.fontes(member, year - 1)), pgbl_extra=extra,
@@ -1052,7 +1090,7 @@ def ir_estimate_page(request: Request, ano: str = "", pgbl_extra: str = ""):
 def ir_stocks_page(request: Request, ano: str = ""):
     common = _ir_common(request, _ir_year(ano), "acoes")
     result = ir_renda_variavel.apurar(common["ir_member"], common["ano"])
-    return _page(request, "ir_stocks.html", **common, rv=result, classes=ir_renda_variavel.CLASSES,
+    return _page(request, "ir_stocks.html", **common, frase=frases.imposto_bolsa(result, common["ano"]), rv=result, classes=ir_renda_variavel.CLASSES,
                  groups=ir_renda_variavel.GRUPO_NOMES, info=ir_renda_variavel.informacoes(common["ir_member"]))
 
 
@@ -1067,6 +1105,7 @@ def ir_deductions_page(request: Request, ano: str = ""):
         totals[item["tipo"]] = totals.get(item["tipo"], 0) + item["conta"]
     return _page(
         request, "ir_deductions.html", **common, ded=deductions, est=estimate, totals=totals,
+        frase=frases.deducoes(estimate, totals, year),
         kinds=ir_estimador.TIPOS_DEDUCAO, health_kinds=ir_estimador.SUBTIPOS_SAUDE,
         dependents=ir_estimador.dependentes(member, year), categories=_spend_categories(),
         grouped=ir_estimador.por_prestador(deductions["itens"]),
@@ -1077,8 +1116,8 @@ def ir_deductions_page(request: Request, ano: str = ""):
 @app.get("/imposto-de-renda/declaracao", response_class=HTMLResponse)
 def ir_declaration_page(request: Request, ano: str = ""):
     common = _ir_common(request, _ir_year(ano, analytics.date.today().year - 1), "declaracao")
-    return _page(request, "ir_declaration.html", **common,
-                 dec=ir_declaracao.montar(common["ir_member"], common["ano"]))
+    dec = ir_declaracao.montar(common["ir_member"], common["ano"])
+    return _page(request, "ir_declaration.html", **common, dec=dec, frase=frases.declaracao(dec))
 
 
 def _ir_back(request: Request, form, default: str = "/imposto-de-renda") -> RedirectResponse:
@@ -1273,10 +1312,13 @@ def accounts_page(request: Request, mes: str = ""):
     by_month = {row["m"]: row for row in flow}
     index = months.index(month)
     previous = months[index - 1] if index > 0 else None
+    now, before = by_month.get(month), by_month.get(previous) if previous else None
     return _page(
         request, "accounts.html", accounts=book.accounts(), month=month, current=current,
+        frase=frases.gastos(month, current, budget, now["out"] if now else 0, before["out"] if before else None, previous,
+                            da_casa=member is not None),
         prev_month=previous, next_month=months[index + 1] if index + 1 < len(months) else None,
-        month_flow=by_month.get(month), prev_flow=by_month.get(previous) if previous else None,
+        month_flow=now,
         categories=analytics.spending_by_category(month_tx, month + "-01"), budget=budget,
         trends=spending.category_trends(transactions), chart_flow=[r for r in flow if r["m"] <= month],
         has_data=bool(transactions or book.accounts()),
@@ -1661,7 +1703,7 @@ def recurring_page(request: Request, mes: str = ""):
     schedule = recurring.month_schedule(mes or None, member=member)
     return _page(
         request, "recurring.html",
-        schedule=schedule,
+        schedule=schedule, frase=frases.fixas(schedule),
         recurring_list=recurring.list_recurring(member=member, include_inactive=True),
         frequencies=recurring.FREQUENCIES,
         cash_accounts=tx_service.cash_accounts(member=member),
@@ -1758,8 +1800,9 @@ def budget_page(request: Request):
     """Gastos › Planejamento: metas de gasto do mês, sugestões da IA e edição em diálogo."""
     member = _member(request)
     house = _household_transactions(member, analytics.cash_transactions(member=member))
+    budget = budgets.status(house)
     return _page(
-        request, "budget.html", budget=budgets.status(house), budget_list=budgets.budgets(),
+        request, "budget.html", budget=budget, frase=frases.orcamento(budget), budget_list=budgets.budgets(),
         budget_suggestions=budgets.suggestions(house), advice=budgets.latest_advice(),
         spend_categories=_spend_categories(),
     )
@@ -1952,15 +1995,19 @@ def reconciliation_page(request: Request):
         r for r in db.rows("SELECT * FROM v_bank_balance_reconciliation WHERE status <> 'OK' ORDER BY status, account_name")
         if r["account_name"] not in dismissed_banks
     ]
+    orphans = analytics.unmatched_transfers(transactions, orphan_since, dismissed=dismissed_orphans)
+    fund_alerts = fundamentals.alerts()
+    alerts = [*position_alerts, *bank_alerts]
     return _page(
         request, "reconciliation.html",
+        frase=frases.pendencias(sum(1 for a in alerts if a["status"] == "DIVERGENT"), len(alerts), len(orphans), len(fund_alerts)),
         transfer_pairs=[t for t in transactions if t.get("transfer_with") and t["amount_cents"] < 0 and t["transaction_date"] >= since],
-        transfer_orphans=analytics.unmatched_transfers(transactions, orphan_since, dismissed=dismissed_orphans),
+        transfer_orphans=orphans,
         position_alerts=position_alerts,
         bank_alerts=bank_alerts,
         reconciliation_notes=db.rows("SELECT * FROM reconciliation_note WHERE resolved_at IS NULL ORDER BY id DESC LIMIT 50"),
         recent_runs=db.rows("SELECT * FROM sync_run ORDER BY id DESC LIMIT 15"),
-        fund_alerts=fundamentals.alerts(),
+        fund_alerts=fund_alerts,
     )
 
 
@@ -2686,6 +2733,7 @@ def patrimonio_page(request: Request, bem: int | None = None):
         request,
         "patrimonio.html",
         summary=s,
+        frase=frases.bens(s["total_cents"], s["assets"]),
         selected=selected,
         total_patrimonio_cents=total_patrimonio_cents,
         asset_types=patrimonio.ASSET_TYPES,

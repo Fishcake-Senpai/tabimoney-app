@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_ui.html" import page_tools, icon, stat, delta_chip, invest_tabs, ranges, modal, hint %}
+{% from "_ui.html" import page_tools, answer, icon, stat, delta_chip, invest_tabs, ranges, modal, hint %}
 {% block title %}Previdência{% endblock %}
 {% block content %}
 <div class="page-head">
@@ -10,19 +10,14 @@
 {{ invest_tabs("previdencia") }}
 
 {% if summary.plans %}
-<div class="hero-row">
-  <div class="hero">
-    <div class="hero-label">Previdência · {{ summary.plans|length|plural("plano", "planos") }}
-      {% call hint("prev", "Por que a previdência é lançada à mão") %}<p>PGBL e VGBL são produtos de seguradora e ficam no Open Insurance, não no Open Finance: a Pluggy não os traz. Registre o saldo do extrato do banco.</p>{% endcall %}</div>
-    <div class="hero-value money">{{ summary.total|brl_hero }}</div>
-    <div class="hero-meta">{{ delta_chip(summary.gain, summary.gain_pct) }}{% if summary.gain is not none %}<span>sobre o contribuído</span>{% endif %}<span>· extrato de {{ summary.as_of|date_br }}</span></div>
-  </div>
-</div>
+{{ answer(frase) }}
+<div class="hero-meta answer-meta">{{ delta_chip(summary.gain, summary.gain_pct) }}{% if summary.gain is not none %}<span>sobre o contribuído</span>{% endif %}<span>· extrato de {{ summary.as_of|date_br }}</span>
+  {% call hint("prev", "Por que a previdência é lançada à mão") %}<p>PGBL e VGBL são produtos de seguradora e ficam no Open Insurance, não no Open Finance: a Pluggy não os traz. Registre o saldo do extrato do banco.</p>{% endcall %}</div>
 
 <section class="stats">
-  {% call stat("Contribuído", summary.contributed|brl_compact if summary.contributed is not none else "—", icon_name="piggy-bank") %}Total aportado até o extrato{% endcall %}
-  {% call stat("Rentabilidade no período", summary.period_return|pct if summary.period_return is not none else "—", icon_name="chart-line", value_tone=summary.period_return|tone) %}{% if summary.period_return is not none %}desde {{ summary.period_start|date_br }} · CDI {{ summary.period_cdi|pct }}{% else %}Precisa de dois extratos com contribuído{% endif %}{% endcall %}
-  {% if summary.net != summary.total %}{% call stat("Líquido de IR", summary.net|brl_compact, icon_name="landmark") %}Se resgatasse hoje{% endcall %}{% endif %}
+  {% call stat("Contribuído", summary.contributed|brl_compact if summary.contributed is not none else "—") %}Total aportado até o extrato{% endcall %}
+  {% call stat("Rentabilidade no período", summary.period_return|pct if summary.period_return is not none else "—", value_tone=summary.period_return|tone) %}{% if summary.period_return is not none %}desde {{ summary.period_start|date_br }} · CDI {{ summary.period_cdi|pct }}{% else %}Precisa de dois extratos com contribuído{% endif %}{% endcall %}
+  {% if summary.net != summary.total %}{% call stat("Líquido de IR", summary.net|brl_compact) %}Se resgatasse hoje{% endcall %}{% endif %}
 </section>
 
 <section class="grid">
@@ -72,7 +67,7 @@
   <div class="notice"><span class="row-icon">{{ icon("info") }}</span><div><b>Quanto ainda cabe no PGBL?</b><p>Cadastre sua renda em <a href="/imposto-de-renda">Imposto de renda</a> para o app calcular o limite de 12% e quanto falta aportar.</p></div></div>
   {% endif %}
   <div class="rows">
-    {% for a in contributions %}
+    {% macro aporte(a) %}
     <div class="row">
       <span class="row-icon">{{ icon("building-2" if a.payer == "empresa" else "hand-coins") }}</span>
       <span class="row-main"><span class="row-title">{{ a.plano }}</span><span class="row-sub">{{ a.paid_on|date_br }} · {{ "empresa (não deduz)" if a.payer == "empresa" else "você" }}{% if a.payroll %} · em folha{% endif %}{% if a.previsto %} · previsto{% endif %}{% if (a.tipo_plano or "")|upper == "VGBL" %} · VGBL não deduz{% endif %}</span></span>
@@ -82,10 +77,17 @@
         <button class="icon-btn icon-btn-sm" type="submit" aria-label="Excluir aporte de {{ a.paid_on|date_br }}">{{ icon("trash-2", "i-sm") }}</button>
       </form>
     </div>
-    {% else %}
+    {% endmacro %}
+    {% for a in contributions[:6] %}{{ aporte(a) }}{% else %}
     <div class="row"><span class="row-main"><span class="row-sub">Nenhum aporte registrado em {{ year }}. Registre quanto você aporta e quanto a empresa aporta.</span></span></div>
     {% endfor %}
   </div>
+  {% if contributions|length > 6 %}
+  <details class="more-rows">
+    <summary class="card-foot">Ver todos os {{ contributions|length }}</summary>
+    <div class="rows">{% for a in contributions[6:] %}{{ aporte(a) }}{% endfor %}</div>
+  </details>
+  {% endif %}
   {% if suggestions %}
   <div class="card-head sub-head"><h3 class="card-title">Parecem aportes no extrato</h3></div>
   <div class="rows">
