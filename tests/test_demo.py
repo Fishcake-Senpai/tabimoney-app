@@ -193,6 +193,22 @@ def test_demo_tem_contas_que_nunca_ficam_no_vermelho(base_demo):
     assert min(p["cash"] for p in serie) > 0
 
 
+@pytest.mark.parametrize("hoje", [date(2026, 1, 1), date(2026, 1, 14), date(2026, 1, 31), date(2026, 2, 1), date(2026, 7, 15)])
+def test_demo_tem_venda_e_provento_no_ano_corrente(monkeypatch, hoje):
+    """Na virada do ano, vendas e proventos da demo caíam no ano anterior e a tela de IR da bolsa ficava vazia."""
+    class Hoje(date):
+        @classmethod
+        def today(cls):
+            return cls(hoje.year, hoje.month, hoje.day)
+
+    monkeypatch.setattr(demo, "date", Hoje)
+    demo.build()
+    with demo.active():
+        for tipo in ("SELL", "INCOME"):
+            datas = [r[0] for r in db.rows("SELECT event_date FROM investment_event WHERE event_type = ?", (tipo,))]
+            assert str(hoje.year) <= max(datas) <= hoje.isoformat(), tipo
+
+
 def test_demo_tem_o_que_a_conciliacao_mostra(base_demo):
     status = {r["ticker"]: r["status"] for r in db.rows("SELECT ticker, status FROM v_position_reconciliation")}
     assert status.pop("TAEE11") == "DIVERGENT" and set(status.values()) == {"OK"}

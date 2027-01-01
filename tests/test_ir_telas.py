@@ -83,7 +83,7 @@ def test_despesa_fora_do_extrato(client):
 
 
 def test_aporte_da_empresa_e_do_participante_na_previdencia(client):
-    pension.save_entry({"name": "Plano PGBL", "institution": "Itaú", "plan_type": "PGBL", "as_of_date": f"{ANO}-01-31",
+    pension.save_entry({"name": "Plano PGBL", "institution": "Itaú", "plan_type": "PGBL", "as_of_date": date.today().isoformat(),
                         "gross": "1000"})
     _fonte(client)
     key = estimador.planos()[0]["product_key"]
@@ -99,20 +99,21 @@ def test_aporte_da_empresa_e_do_participante_na_previdencia(client):
 
 
 def test_pendencia_de_classe_e_prejuizo_anterior(client):
+    ano = ANO - 1      # ano fechado: as datas das vendas já passaram em qualquer dia do ano
     with db.transaction() as con:
         con.execute("INSERT INTO financial_account(id, institution, account_name, account_type, provider, external_key) "
                     "VALUES (9, 'XP', 'XP', 'INVESTMENT', 'b3', 'xp')")
         con.execute("INSERT INTO instrument(id, ticker, name, asset_class) VALUES (9, 'XPTO11', 'XPTO', 'FII/ETF/Unit')")
-        for n, (tipo, qtd, valor, dia) in enumerate((("BUY", 10, 100_000, f"{ANO}-01-05"), ("SELL", -10, 120_000, f"{ANO}-02-05"))):
+        for n, (tipo, qtd, valor, dia) in enumerate((("BUY", 10, 100_000, f"{ano}-01-05"), ("SELL", -10, 120_000, f"{ano}-02-05"))):
             con.execute("INSERT INTO investment_event(account_id, instrument_id, source, external_id, event_date, event_type, "
                         "quantity_micros, amount_cents) VALUES (9, 9, 'b3', ?, ?, ?, ?, ?)",
                         (f"e{n}", dia, tipo, qtd * 1_000_000, valor))
-    pagina = client.get(f"/imposto-de-renda/acoes?ano={ANO}").text
+    pagina = client.get(f"/imposto-de-renda/acoes?ano={ano}").text
     assert "Classe do ativo" in pagina and "Prejuízo de anos anteriores" in pagina
-    client.post("/imposto-de-renda/pendencia", data={"csrf_token": csrf(client), "ano": ANO, "kind": "classe",
+    client.post("/imposto-de-renda/pendencia", data={"csrf_token": csrf(client), "ano": ano, "kind": "classe",
                                                      "ticker": "XPTO11", "tax_class": "fii"})
-    pagina = client.post("/imposto-de-renda/pendencia", data={"csrf_token": csrf(client), "ano": ANO,
-                                                              "kind": "prejuizo_anterior", "period": ANO}).text
+    pagina = client.post("/imposto-de-renda/pendencia", data={"csrf_token": csrf(client), "ano": ano,
+                                                              "kind": "prejuizo_anterior", "period": ano}).text
     assert "Classe do ativo" not in pagina and "Prejuízo de anos anteriores" not in pagina
     assert "FII" in pagina and "R$ 40,00" in pagina      # 20% de 200 de lucro em FII
 

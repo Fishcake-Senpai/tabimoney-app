@@ -145,7 +145,7 @@ def test_ir_fonte_e_aporte_pelo_mcp_e_pela_cli(capsys):
     from app.services import pension
 
     ano = date.today().year
-    pension.save_entry({"name": "Plano PGBL", "institution": "Itaú", "plan_type": "PGBL", "as_of_date": f"{ano}-01-31",
+    pension.save_entry({"name": "Plano PGBL", "institution": "Itaú", "plan_type": "PGBL", "as_of_date": date.today().isoformat(),
                         "gross": "1000"})
 
     async def passos(c):
