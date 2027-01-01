@@ -1,3 +1,4 @@
 # Testes de navegador (tests/e2e). Depois de instalar: python -m playwright install chromium
 -r requirements-dev.txt
 pytest-playwright>=0.7,<1
+freezegun>=1.5,<2  # data fixa nas capturas do README (packaging/capturas.py)

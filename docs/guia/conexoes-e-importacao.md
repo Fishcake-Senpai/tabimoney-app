@@ -28,7 +28,7 @@ O `Manual-de-conexoes.html`, que vem dentro do zip de distribuição, mostra cad
 1. Abra **Configurações**.
 2. Na conexão **Principal**, informe o Client ID, o Client Secret e os Item IDs separados por vírgula.
 3. Salve. O Client ID, o Client Secret e os Item IDs precisam ser da mesma aplicação.
-4. No painel, clique em **Sincronizar** e escolha **Open Finance**.
+4. Abra o menu **Casa**, no pé do menu lateral, e clique em **Sincronizar**.
 
 Depois disso, os bancos sincronizam sozinhos uma vez por dia, cerca de um minuto depois de abrir o app. É o ritmo em
 que o Meu Pluggy renova os dados. Um banco que falha tenta de novo até três vezes no dia, com três horas de intervalo.

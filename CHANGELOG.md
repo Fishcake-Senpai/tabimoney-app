@@ -14,6 +14,7 @@ base (sempre por migração automática) e o contrato da CLI.
 ### Adicionado
 - **Busca geral**: a lupa no alto de cada tela, ou `Ctrl+K` (`⌘K` no Mac), acha telas, lançamentos, ativos, categorias, contas fixas, renda fixa, bens e análises. Roda no seu computador e respeita o titular escolhido.
 - **Uma frase abre cada tela** e responde à pergunta principal dela, como "Você gastou R$ 922 em janeiro. Cabem R$ 261 por dia até o fim do mês.". O modo discreto também esconde os valores da frase.
+- **Guia de Bens** na documentação: cadastro, avaliação pela IA e custos no orçamento.
 
 ### Alterado
 - **Telas redesenhadas**: textos e botões maiores, abas em pílula, cartões brancos sem contorno e menos números por tela. No celular, os números de apoio viram uma lista só.
@@ -25,10 +26,13 @@ base (sempre por migração automática) e o contrato da CLI.
 - **Impostos**: a estimativa compara os dois modelos lado a lado, e o cálculo linha por linha abre em uma janela.
 - **Revisar**: itens agrupados em **Com prazo**, **Para conferir** e **Sugestões da IA**, cada um com o botão que resolve. As sugestões de orçamento podem ser aplicadas dali.
 - **Previdência**: a lista de aportes do ano mostra os seis primeiros, com **Ver todos**.
+- **README novo**, com as telas novas, a busca geral, Próximos dias, Bens, reembolsos, gestão a dois e backup, além de perguntas frequentes.
+- **Guias**: textos e imagens acompanham o menu e as abas de hoje.
 
 ### Corrigido
 - **Pendências no celular**: o nome do ativo ou da conta com divergência não aparecia. Agora ele fica acima do campo de anotação.
 - **Abas no celular**: a aba atual podia abrir fora da tela. Agora ela sempre aparece.
+- **LEIA-ME e manual de conexões**: o caminho de Encerrar e de Configurações apontava para o menu antigo.
 
 ## [0.25.0] - 2027-01-01
 
