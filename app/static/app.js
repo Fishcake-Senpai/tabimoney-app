@@ -162,7 +162,7 @@
     const series = visible(container, cfg.series);
     if (!dates.length) return emptyState(container, cfg.empty || "Sem dados no período.");
     const W = container.clientWidth || 600, H = cfg.height || 260;
-    const m = { t: 12, r: cfg.marca ? 36 : 16, b: 26, l: 64 };
+    const m = cfg.limpo ? { t: 12, r: 36, b: 8, l: 2 } : { t: 12, r: cfg.marca ? 36 : 16, b: 26, l: 64 };
     const iw = W - m.l - m.r, ih = H - m.t - m.b;
     // empilhamento
     const stacked = series.some((s) => s.stack);
@@ -186,8 +186,8 @@
     if (cfg.zeroBased) lo = Math.min(0, lo);
     if (!isFinite(lo)) return emptyState(container, "Sem dados no período.");
     const pad = (hi - lo) * 0.06 || Math.abs(hi) * 0.05 || 1;
-    // série só positiva nunca desenha eixo negativo
-    const ticks = niceTicks(cfg.zeroBased && lo >= 0 ? 0 : lo >= 0 ? Math.max(0, lo - pad) : lo - pad, hi + pad, 4);
+    // série só positiva nunca desenha eixo negativo; sem eixo (limpo), a linha usa a altura toda
+    const ticks = cfg.limpo ? [lo - pad, hi + pad] : niceTicks(cfg.zeroBased && lo >= 0 ? 0 : lo >= 0 ? Math.max(0, lo - pad) : lo - pad, hi + pad, 4);
     const y0 = ticks[0], y1 = ticks[ticks.length - 1];
     const times = dates.map(toTime);
     const t0 = times[0], t1 = times[times.length - 1] || t0 + 1;
@@ -197,12 +197,12 @@
     container.replaceChildren();
     const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, width: W, height: H, class: "chart-svg", role: "img", "aria-label": cfg.aria || "Gráfico" }, container);
     const grid = el("g", { class: "grid" }, svg);
-    ticks.forEach((v) => {
+    (cfg.limpo ? [] : ticks).forEach((v) => {
       el("line", { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), class: v === 0 && y0 < 0 ? "zero" : "" }, grid);
       el("text", { x: m.l - 10, y: y(v) + 4, "text-anchor": "end", class: "tick" }, grid).textContent = yFormat(v);
     });
     const span = (t1 - t0) / 864e5;
-    timeTicks(t0, t1, iw).forEach((t) => {
+    if (!cfg.limpo) timeTicks(t0, t1, iw).forEach((t) => {
       const iso = new Date(t).toISOString().slice(0, 10);
       const px = m.l + (t1 === t0 ? iw / 2 : ((t - t0) / (t1 - t0)) * iw);
       el("text", { x: px, y: H - 6, "text-anchor": "middle", class: "tick" }, grid).textContent =
@@ -225,7 +225,7 @@
         const fill = stacked ? { fill: s.color, "fill-opacity": 0.2 } : { fill: gradient(svg, s.color) };
         el("path", { d: area + "Z", ...fill, stroke: "none" }, draw);
       }
-      el("path", { d, fill: "none", stroke: s.color, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }, draw);
+      el("path", { d, fill: "none", stroke: s.color, "stroke-width": cfg.limpo ? 3 : 2, "stroke-linejoin": "round", "stroke-linecap": "round" }, draw);
       if (lastI >= 0 && dates.length > 1 && cfg.marca) {
         // o boi da marca anda na ponta da linha (o desenho tem 64 de lado e aparece com 24)
         const px = x(lastI) + 6, py = Math.max(0, y(tops[k][lastI]) - 13);
@@ -303,7 +303,7 @@
     container.replaceChildren();
     const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, width: W, height: H, class: "chart-svg", role: "img", "aria-label": cfg.aria || "Gráfico" }, container);
     const grid = el("g", { class: "grid" }, svg);
-    ticks.forEach((v) => {
+    (cfg.limpo ? [] : ticks).forEach((v) => {
       el("line", { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), class: v === 0 ? "zero" : "" }, grid);
       el("text", { x: m.l - 10, y: y(v) + 4, "text-anchor": "end", class: "tick" }, grid).textContent = yFormat(v);
     });
@@ -413,10 +413,21 @@
         const start = data.length ? rangeStart(data[data.length - 1].d, range, first) : "";
         const rows = data.filter((p) => p.d >= start);
         const byClass = view === "classes" || node.dataset.view === "classes";
+        const foot = node.parentElement.querySelector("[data-chart-foot]");
+        if (foot && rows.length) {
+          const diff = rows[rows.length - 1].nw - rows[0].nw;
+          const start = document.createElement("span"), end = document.createElement("span"), gain = document.createElement("b");
+          start.append(dayLabel(rows[0].d) + ": " + money(rows[0].nw));
+          gain.className = diff > 0 ? "up" : diff < 0 ? "down" : "";
+          gain.textContent = (diff > 0 ? "+" : diff < 0 ? "−" : "") + money(Math.abs(diff));
+          end.append(gain, " no período");
+          foot.replaceChildren(start, end);
+          if (discreet()) markMoney(foot);
+        }
         lineChart(node, {
-          dates: rows.map((p) => p.d), yFormat: moneyShort, tipFormat: money, aria: "Evolução do patrimônio", zeroBased: byClass, marca: !byClass,
+          dates: rows.map((p) => p.d), yFormat: moneyShort, tipFormat: money, aria: "Evolução do patrimônio", zeroBased: byClass, marca: !byClass, limpo: !byClass,
           empty: "Importe extratos ou posições para ver a evolução.", height: +node.dataset.height || 260,
-          series: !byClass ? [{ label: "Patrimônio", color: c1, values: rows.map((p) => p.nw), area: true }] : [
+          series: !byClass ? [{ label: "Patrimônio", color: c1, values: rows.map((p) => p.nw) }] : [
             { label: "Renda variável", color: c1, values: rows.map((p) => p.eq), area: true, stack: true },
             { label: "Renda fixa", color: c2, values: rows.map((p) => p.fi), area: true, stack: true },
             ...(rows.some((p) => p.pv) ? [{ label: "Previdência", color: COLORS()[3], values: rows.map((p) => p.pv || 0), area: true, stack: true }] : []),
@@ -716,7 +727,7 @@
           if (ok) shown++;
         });
         target.querySelectorAll("[data-day]").forEach((head) => {
-          head.hidden = !target.querySelector(`[data-row][data-in="${head.dataset.day}"]:not([hidden])`);
+          (head.closest(".day-group") || head).hidden = !target.querySelector(`[data-row][data-in="${head.dataset.day}"]:not([hidden])`);
         });
         const counter = document.querySelector(`[data-count-for="${input.dataset.filter}"]`);
         if (counter) counter.textContent = shown === 1 ? "1 lançamento" : shown + " lançamentos";
@@ -803,7 +814,7 @@
       const opener = evt.target.closest("[data-dialog]");
       if (opener) {
         const dialog = document.getElementById(opener.dataset.dialog);
-        if (dialog && !dialog.open) dialog.showModal();
+        if (dialog && !dialog.open) { evt.preventDefault(); dialog.showModal(); }
         return;
       }
       const closer = evt.target.closest("[data-close]");
@@ -1055,6 +1066,60 @@
     });
   }
 
+  /* No celular as abas rolam de lado: a aba atual precisa nascer à vista */
+  function tabsInView() {
+    document.querySelectorAll(".tabs, .seg").forEach((bar) => {
+      const on = bar.querySelector('[aria-current="page"], .is-active');
+      if (on && bar.scrollWidth > bar.clientWidth) bar.scrollLeft = on.offsetLeft - bar.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2;
+    });
+  }
+
+  /* Busca geral: a lupa e o Ctrl+K abrem a janela. Aqui só se filtram as telas; lançamentos, ativos e o resto vêm de
+     /buscar no Enter, porque a CSP do app não deixa o JavaScript fazer requisições. */
+  function globalSearch() {
+    const dialog = document.getElementById("dlg-busca");
+    if (!dialog) return;
+    const input = dialog.querySelector("[data-search-input]");
+    const all = dialog.querySelector("[data-search-all]");
+    const screens = Array.from(dialog.querySelectorAll("[data-search-screens] a"));
+    const title = dialog.querySelector(".pop-title");
+    const plain = (text) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+    let picked = -1;
+    const shown = () => screens.filter((a) => !a.hidden);
+    const pick = (i) => {
+      const list = shown();
+      picked = list.length ? Math.max(-1, Math.min(i, list.length - 1)) : -1;
+      list.forEach((a, k) => a.classList.toggle("is-picked", k === picked));
+      if (picked >= 0) list[picked].scrollIntoView({ block: "nearest" });
+    };
+    const filter = () => {
+      const q = plain(input.value);
+      screens.forEach((a, i) => {
+        const words = " " + plain(a.textContent) + " " + a.dataset.words;
+        a.hidden = q ? !words.includes(" " + q) : i >= 8;
+      });
+      title.hidden = !shown().length;
+      all.hidden = q.length < 2;
+      dialog.querySelector("[data-search-term]").textContent = input.value.trim();
+      pick(-1);
+    };
+    input.addEventListener("input", filter);
+    input.addEventListener("keydown", (evt) => {
+      if (evt.key === "ArrowDown" || evt.key === "ArrowUp") { evt.preventDefault(); pick(picked + (evt.key === "ArrowDown" ? 1 : -1)); }
+      else if (evt.key === "Enter" && picked >= 0) { evt.preventDefault(); shown()[picked].click(); }
+    });
+    dialog.querySelector("form").addEventListener("submit", (evt) => { if (plain(input.value).length < 2) evt.preventDefault(); });
+    // link para a própria tela (#seção) não recarrega: a janela precisa fechar
+    dialog.addEventListener("click", (evt) => { if (evt.target.closest("[data-search-screens] a")) dialog.close(); });
+    document.addEventListener("keydown", (evt) => {
+      if (!(evt.ctrlKey || evt.metaKey) || evt.altKey || evt.shiftKey || evt.key.toLowerCase() !== "k") return;
+      if (document.querySelector("dialog[open]:not(#dlg-busca)")) return;
+      evt.preventDefault();
+      if (!dialog.open) dialog.showModal();
+      input.select();
+    });
+  }
+
   function txBatchSelection() {
     const form = document.getElementById("tx-batch-form");
     const bar = document.getElementById("tx-batch-bar");
@@ -1062,6 +1127,18 @@
     const countNode = bar.querySelector("[data-batch-count]");
     const selectAll = document.querySelector("[data-tx-select-all]");
     const checks = () => Array.from(form.querySelectorAll("input[data-tx-check]"));
+    const mode = document.querySelector("[data-tx-pick]");
+    const all = document.querySelector("[data-tx-all]");
+    if (mode) {
+      mode.addEventListener("click", () => {
+        const on = form.classList.toggle("is-selecting");
+        mode.setAttribute("aria-pressed", on ? "true" : "false");
+        mode.querySelector("span").textContent = on ? "Cancelar" : "Selecionar";
+        if (all) all.hidden = !on;
+        if (!on) { checks().forEach((c) => { c.checked = false; }); if (selectAll) selectAll.checked = false; }
+        sync();
+      });
+    }
     const sync = () => {
       const selected = checks().filter((c) => c.checked).length;
       bar.hidden = selected === 0;
@@ -1218,6 +1295,8 @@
     txDrawer();
     txFilters();
     txBatchSelection();
+    tabsInView();
+    globalSearch();
     document.querySelectorAll("[data-chart]").forEach((node) => {
       const fn = charts[node.dataset.chart];
       if (fn) fn(node);

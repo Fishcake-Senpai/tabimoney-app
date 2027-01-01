@@ -27,7 +27,7 @@ REINICIAR OU ATUALIZAR
   substitua o Tabimoney.exe pelo novo e abra de novo. Seus dados ficam.
 
 ENCERRAR
-- No app, menu lateral > "Encerrar o Tabimoney". Fechar a aba do navegador NAO encerra.
+- No app, menu Casa (no pe do menu lateral) > "Encerrar". Fechar a aba do navegador NAO encerra.
 
 SEUS DADOS
 - Ficam so neste computador, em %LOCALAPPDATA%\FinancasPessoais (banco, backups e logs).

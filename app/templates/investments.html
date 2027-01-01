@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_ui.html" import page_tools, icon, hero, stat, delta_chip, invest_tabs, progress, ranges, empty %}
+{% from "_ui.html" import page_tools, answer, icon, stat, invest_tabs, progress, ranges, empty %}
 {% block title %}Investimentos{% endblock %}
 {% block content %}
 <div class="page-head"><div><h1>Investimentos</h1></div>{{ page_tools() }}</div>
@@ -12,35 +12,48 @@
   <div class="actions"><a class="btn btn-primary" href="/importar">Importar</a></div>
 </div>
 {% else %}
-<div class="hero-row">
-  {% call hero("Investido", total|brl_hero) %}
-    {{ delta_chip(kpis.day_cents, kpis.day_pct) }}<span>em ações e FIIs hoje</span>
-  {% endcall %}
-</div>
+{{ answer(frase) }}
 
-<section class="stats">
-  {% call stat("Ações e FIIs", kpis.value|brl_compact, icon_name="chart-line", href="/carteira") %}{% set r12 = kpis.returns["12M"] %}<span class="{{ r12.twr|tone }}">{{ r12.twr|pct(1) }}</span> em 12 meses · CDI {{ r12.cdi|pct(1) }}{% endcall %}
-  {% call stat("Renda fixa", fixed|brl_compact, icon_name="landmark", href="/renda-fixa") %}CDB, caixinhas e Tesouro{% endcall %}
-  {% if pension %}{% call stat("Previdência", pension|brl_compact, icon_name="shield-check", href="/previdencia") %}PGBL e VGBL{% endcall %}{% endif %}
-  {% call stat("Proventos em 12 meses", kpis.income_12m|brl_compact, icon_name="coins", href="/rendimentos") %}Yield {{ kpis.dy_12m|pct(1, False) }}{% endcall %}
+<section class="stats tiles">
+  {% if fixed %}{% call stat("Renda fixa", fixed|brl_compact, href="/renda-fixa") %}CDB, caixinhas e Tesouro{% endcall %}{% endif %}
+  {% call stat("Ações, FIIs e ETFs", kpis.value|brl_compact, href="/carteira") %}{% if kpis.day_cents is not none %}<span class="money {{ kpis.day_cents|tone }}">{{ kpis.day_cents|brl_signed }}</span> hoje{% else %}Sem cotação de hoje{% endif %}{% endcall %}
+  {% if pension %}{% call stat("Previdência", pension|brl_compact, href="/previdencia") %}PGBL e VGBL{% endcall %}{% endif %}
+  {% call stat("Proventos", kpis.income_12m|brl_compact, href="/rendimentos") %}Em 12 meses, yield de {{ kpis.dy_12m|pct(1, False) }}{% endcall %}
 </section>
 
 <section class="grid">
-  <article class="card span-8">
-    <div class="card-head"><h2 class="card-title">Evolução</h2>{{ ranges("12M") }}</div>
-    <div class="chart" data-chart="invested-total"></div>
+  <article class="card span-6">
+    <div class="card-head"><h2 class="card-title">Alocação e metas</h2><a class="link" href="/metas">Metas {{ icon("arrow-right") }}</a></div>
+    {% set com_meta = snap.buckets|rejectattr("target_pct", "none")|list %}
+    {% if com_meta %}
+    {% for b in com_meta %}
+    <div class="alloc">
+      <div class="alloc-top"><span>{{ b.label }}</span><span><b>{{ b.pct|pct(1, False) }}</b>, meta {{ b.target_pct|pct(0, False) }}</span></div>
+      {{ progress(b.pct, "", b.target_pct, "Meta " ~ b.target_pct|pct(0, False)) }}
+      <small>{% if b.gap > 0 %}Faltam <span class="money">{{ b.gap|brl_compact }}</span>{% elif b.gap < 0 %}Sobram <span class="money">{{ (-b.gap)|brl_compact }}</span>{% else %}Na meta{% endif %}</small>
+    </div>
+    {% endfor %}
+    {% else %}
+    <div class="stackbar" role="img" aria-label="Alocação por classe">
+      {% for c in classes %}<span class="c{{ loop.index if loop.index <= 8 else 5 }}" data-w="{{ (c.pct * 100)|round(2) }}" title="{{ c.label }}: {{ c.pct|pct(1, False) }}"></span>{% endfor %}
+    </div>
+    <div class="stack-legend">
+      {% for c in classes %}<div><i class="c{{ loop.index if loop.index <= 8 else 5 }}"></i><span class="lbl">{{ c.label }}</span><b class="money">{{ c.value|brl_compact }}</b><small>{{ c.pct|pct(0, False) }}</small></div>{% endfor %}
+    </div>
+    {% endif %}
   </article>
-  <article class="card span-4">
-    <div class="card-head"><h2 class="card-title">Onde aportar</h2><a class="link" href="/metas">Ver plano {{ icon("arrow-right") }}</a></div>
+  <article class="card span-6 card-col">
+    <div class="card-head"><h2 class="card-title">Próximo aporte</h2></div>
     {% if plan %}
-    <p class="muted footnote">Com {{ suggested|brl_compact }}, a sobra média dos últimos meses:</p>
+    <p class="text-2">Com <span class="money">{{ suggested|brl_whole }}</span>, a sobra média dos últimos meses, você se aproxima das metas sem vender nada.</p>
     <div class="rows">
       {% for p in plan[:3] %}
-      <div class="row"><span class="row-main"><span class="row-title">{{ p.label }}</span><span class="row-sub">{{ p.reason }}</span></span><span class="row-end"><b class="money">{{ p.amount|brl_compact }}</b></span></div>
+      <div class="row"><span class="row-main"><span class="row-title">{{ p.label }}</span><span class="row-sub wrap">{{ p.reason }}{% if p.pct_after is defined %} Vai para {{ p.pct_after|pct(1, False) }}.{% endif %}</span></span><span class="row-end"><b class="money">{{ p.amount|brl_whole }}</b></span></div>
       {% endfor %}
     </div>
+    <div class="actions card-end"><a class="btn" href="/metas">Simular outro valor</a></div>
     {% elif snap.configured %}
-    {{ empty("target", "Tudo dentro das metas. Qualquer aporte pode ir para a classe que você preferir.") }}
+    {{ empty("target", "Tudo dentro das metas. O próximo aporte pode ir para a classe que você preferir.") }}
     {% else %}
     {{ empty("target", "Defina a reserva e a divisão entre renda fixa e variável para saber onde aportar.", "/metas", "Definir metas") }}
     {% endif %}
@@ -49,27 +62,11 @@
 
 <section class="grid">
   <article class="card span-8">
-    <div class="card-head"><h2 class="card-title">Alocação</h2><span class="card-note">{{ classes|length }} classes</span></div>
-    <div class="stackbar" role="img" aria-label="Alocação por classe">
-      {% for c in classes %}<span class="c{{ loop.index if loop.index <= 8 else 5 }}" data-w="{{ (c.pct * 100)|round(2) }}" title="{{ c.label }}: {{ c.pct|pct(1, False) }}"></span>{% endfor %}
-    </div>
-    <div class="stack-legend">
-      {% for c in classes %}<div><i class="c{{ loop.index if loop.index <= 8 else 5 }}"></i><span class="lbl">{{ c.label }}</span><b class="money">{{ c.value|brl_compact }}</b><small>{{ c.pct|pct(0, False) }}</small></div>{% endfor %}
-    </div>
-    {% if snap.configured and snap.buckets|selectattr("target_pct")|list %}
-    <div class="card-head"><h2 class="card-title">Contra as metas</h2></div>
-    <div class="rows">
-      {% for b in snap.buckets if b.target_pct is not none %}
-      <div class="row">
-        <span class="row-main"><span class="row-title">{{ b.label }}</span>{{ progress(b.pct, "fill-risk" if b.drift is not none and b.drift|abs >= 0.05 else "", b.target_pct, "Meta " ~ b.target_pct|pct(0, False), True) }}</span>
-        <span class="row-end"><b>{{ b.pct|pct(0, False) }}</b><small>meta {{ b.target_pct|pct(0, False) }}</small></span>
-      </div>
-      {% endfor %}
-    </div>
-    {% endif %}
+    <div class="card-head"><h2 class="card-title">Evolução</h2>{{ ranges("12M") }}</div>
+    <div class="chart" data-chart="invested-total"></div>
   </article>
   <article class="card span-4">
-    <div class="card-head"><h2 class="card-title">Maiores variações hoje</h2></div>
+    <div class="card-head"><h2 class="card-title">Quem mais mexeu hoje</h2></div>
     {% if movers %}
     <div class="rows">
       {% for a in movers %}
@@ -83,6 +80,18 @@
     {% else %}{{ empty("chart-line", "Atualize o mercado para ver a variação do dia.") }}{% endif %}
   </article>
 </section>
+
+{% if com_meta %}
+<section class="card">
+  <div class="card-head"><h2 class="card-title">Por classe</h2><span class="card-note">{{ classes|length|plural("classe", "classes") }}</span></div>
+  <div class="stackbar" role="img" aria-label="Alocação por classe">
+    {% for c in classes %}<span class="c{{ loop.index if loop.index <= 8 else 5 }}" data-w="{{ (c.pct * 100)|round(2) }}" title="{{ c.label }}: {{ c.pct|pct(1, False) }}"></span>{% endfor %}
+  </div>
+  <div class="stack-legend">
+    {% for c in classes %}<div><i class="c{{ loop.index if loop.index <= 8 else 5 }}"></i><span class="lbl">{{ c.label }}</span><b class="money">{{ c.value|brl_compact }}</b><small>{{ c.pct|pct(0, False) }}</small></div>{% endfor %}
+  </div>
+</section>
+{% endif %}
 {% endif %}
 <script type="application/json" id="data-invested-total">{{ chart_series|tojson }}</script>
 {% endblock %}

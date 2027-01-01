@@ -200,10 +200,10 @@ def test_rotas_web_patrimonio_e_integracao_inicio(client):
     assert r.status_code == 200
     assert "Apartamento Jardins" in r.text
 
-    # Início exibe o card de Bens físicos
+    # Início exibe o número de Bens, com o link da tela
     inicio = client.get("/")
     assert inicio.status_code == 200
-    assert "Bens físicos" in inicio.text
+    assert 'href="/patrimonio" class="stat"' in inicio.text
 
     # Atalho de conta fixa funciona pela rota web
     bem_id = patrimonio.list_assets()[0]["id"]

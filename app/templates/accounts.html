@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_ui.html" import page_tools, icon, stat, delta_chip, chip, progress, cat_icon, gastos_tabs, modal, hint, empty, ranges %}
+{% from "_ui.html" import page_tools, icon, answer, progress, cat_icon, gastos_tabs, modal, hint, empty, ranges %}
 {% block title %}Gastos{% endblock %}
 {% block content %}
 <div class="page-head">
@@ -23,37 +23,20 @@
   <div class="actions"><a class="btn btn-primary" href="/importar">Importar</a></div>
 </div>
 {% else %}
-{% set spent = budget.total_spent if budget["items"] else (month_flow.out if month_flow else 0) %}
-<section class="card hero-card">
-  <div class="hero-row">
-    <div class="hero">
-      <div class="hero-label">Gasto em {{ month|month_long }}</div>
-      <div class="hero-value money">{{ spent|brl_whole }}{% if budget["items"] %}<span class="of">de {{ budget.total_limit|brl_whole }}</span>{% endif %}</div>
-      <div class="hero-meta">
-        {% if budget["items"] and current %}
-          {% if budget.total_spent > budget.total_limit %}{{ chip("Passou " ~ (budget.total_spent - budget.total_limit)|brl_whole, "down") }}
-          {% elif budget.per_day is not none %}<span>Cabe <b class="strong money">{{ budget.per_day|brl_whole }}</b> por dia até o fim do mês</span>{% endif %}
-          {% if budget.at_risk %}<a class="chip chip-warn" href="/contas/orcamento">{{ icon("triangle-alert") }}{{ budget.at_risk|plural("meta em risco", "metas em risco") }}</a>{% endif %}
-        {% elif prev_flow and month_flow %}
-          {{ delta_chip(month_flow.out - prev_flow.out, None, True, True) }}<span>contra {{ prev_month|month_long }}</span>
-        {% endif %}
-      </div>
-    </div>
-    {% if month_flow %}
-    <dl class="stat-pairs hero-side">
-      <div><dt>Receitas</dt><dd class="money">{{ month_flow.in|brl_compact }}</dd></div>
-      <div><dt>Despesas</dt><dd class="money">{{ month_flow.out|brl_compact }}</dd></div>
-      <div><dt>Sobrou</dt><dd class="money {{ month_flow.net|tone }}">{{ month_flow.net|brl_signed }}</dd></div>
-    </dl>
-    {% endif %}
-  </div>
-  {% if budget["items"] and budget.total_limit %}
+{{ answer(frase) }}
+{% if budget["items"] and budget.total_limit %}
+<section class="budget-line" aria-label="Orçamento do mês">
   {{ progress(budget.total_pct, "fill-over" if budget.total_pct > 1 else "fill-risk" if current and budget.total_pct > budget.day / budget.days_in_month + 0.1 else "",
               (budget.day / budget.days_in_month) if current else None, "Hoje: " ~ (budget.day / budget.days_in_month)|pct(0, False) ~ " do mês") }}
-  {% endif %}
+  <div class="budget-line-foot">
+    <span>Gasto em {{ month|month_long }}: <b class="money">{{ budget.total_spent|brl_whole }}</b></span>
+    {% if current and budget.at_risk %}<a class="chip chip-warn" href="/contas/orcamento">{{ icon("triangle-alert") }}{{ budget.at_risk|plural("meta em risco", "metas em risco") }}</a>{% endif %}
+    <span>Orçamento de <b class="money">{{ budget.total_limit|brl_whole }}</b></span>
+  </div>
 </section>
+{% endif %}
 
-<section class="grid">
+<section class="grid align-start">
   <article class="card card-flush span-8">
     <div class="card-head"><h2 class="card-title">Por categoria</h2>
       <button class="btn btn-ghost btn-sm" type="button" data-dialog="dlg-mes-a-mes">{{ icon("columns-3") }}Mês a mês</button>
@@ -88,7 +71,13 @@
 
   <div class="span-4 stack">
     <article class="card">
-      <div class="card-head"><h2 class="card-title">Entrou e saiu</h2>{{ ranges("6M", ("6M", "12M", "24M", "36M", "ALL")) }}</div>
+      <div class="card-head"><h2 class="card-title">{% if month_flow %}{% if month_flow.net >= 0 %}Sobraram{% else %}Faltaram{% endif %} <span class="money">{{ month_flow.net|abs|brl_whole }}</span>{% else %}Entrou e saiu{% endif %}</h2>{{ ranges("6M", ("6M", "12M", "24M", "36M", "ALL")) }}</div>
+      {% if month_flow %}
+      <dl class="stat-pairs flow-pairs">
+        <div><dt>Entrou</dt><dd class="money">{{ month_flow.in|brl_whole }}</dd></div>
+        <div><dt>Saiu</dt><dd class="money">{{ month_flow.out|brl_whole }}</dd></div>
+      </dl>
+      {% endif %}
       <div class="chart" data-chart="cash-flow" data-height="170"></div>
     </article>
     <article class="card">
@@ -111,11 +100,17 @@
 </section>
 
 {% if accounts %}
-<h2 class="section-title">Contas e cartões</h2>
-<section class="stats">
-  {% for a in accounts %}
-  {% call stat(a.name, (-a.balance if a.type == 'CREDIT' else a.balance)|brl, icon_name="credit-card" if a.type == 'CREDIT' else "landmark") %}{% if a.type == 'CREDIT' %}Fatura{% if a.available is not none %} · livre {{ a.available|brl_compact }}{% if a.limit %} de {{ a.limit|brl_compact }}{% endif %}{% endif %}{% else %}Conta · {{ a.as_of|date_br }}{% endif %}{% endcall %}
-  {% endfor %}
+<section class="card card-flush" id="contas">
+  <div class="card-head"><h2 class="card-title">Contas e cartões</h2></div>
+  <div class="rows">
+    {% for a in accounts %}
+    <div class="row">
+      <span class="row-icon">{{ icon("credit-card" if a.type == "CREDIT" else "landmark") }}</span>
+      <span class="row-main"><span class="row-title">{{ a.name }}</span><span class="row-sub">{% if a.type == "CREDIT" %}{% if a.available is not none %}Livre: {{ a.available|brl_whole }}{% if a.limit %} de {{ a.limit|brl_whole }}{% endif %}{% else %}Cartão{% endif %}{% else %}Conta, saldo de {{ a.as_of|date_br }}{% endif %}</span></span>
+      <span class="row-end"><b class="money">{{ (-a.balance if a.type == "CREDIT" else a.balance)|brl }}</b>{% if a.type == "CREDIT" %}<small>Fatura</small>{% endif %}</span>
+    </div>
+    {% endfor %}
+  </div>
 </section>
 {% endif %}
 

@@ -129,6 +129,19 @@
     </main>
   </div>
 
+  {# A lupa (page_tools) e o Ctrl+K abrem esta janela. As telas filtram enquanto se digita; o Enter procura em tudo. #}
+  <dialog class="modal search-modal" id="dlg-busca" aria-label="Busca geral">
+    <form method="get" action="/buscar" role="search" class="search-form">
+      {{ icon("search") }}<input type="search" name="q" maxlength="120" placeholder="Lançamento, ativo, categoria ou tela" aria-label="O que você procura" autocomplete="off" data-search-input>
+      <button class="icon-btn icon-btn-sm" type="button" data-close aria-label="Fechar">{{ icon("x") }}</button>
+      <button class="search-all" type="submit" data-search-all hidden>{{ icon("search") }}<span>Procurar “<b data-search-term></b>” em tudo</span><kbd>Enter</kbd></button>
+    </form>
+    <div class="menu-list search-screens" data-search-screens>
+      <div class="pop-title">Ir para</div>
+      {% for titulo, href, ico, extra in telas %}<a class="menu-item" href="{{ href }}" data-words="{{ extra }}"{% if loop.index > 8 %} hidden{% endif %}>{{ icon(ico) }}<span>{{ titulo }}</span></a>{% endfor %}
+    </div>
+  </dialog>
+
   <nav class="tabbar" aria-label="Principal no celular">
     {% for key, href, label, ico in menu if key not in ("impostos", "bens") %}
     <a href="{{ href }}"{% if section == key %} aria-current="page"{% endif %}>{{ icon(ico) }}{{ "Investir" if key == "investimentos" else label }}{% if key == "revisar" and inbox_count %}<span class="dot-badge"></span>{% endif %}</a>

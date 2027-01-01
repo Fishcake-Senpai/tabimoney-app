@@ -10,6 +10,11 @@
 <svg class="marca{% if cls %} {{ cls }}{% endif %}" viewBox="0 0 64 64" width="{{ size }}" height="{{ size }}" aria-hidden="true"><use href="/static/brand/simbolo.svg#simbolo"></use></svg>
 {%- endmacro %}
 
+{#- A frase que abre a tela (app/services/frases.py): a resposta e, em tom mais claro, o complemento. -#}
+{% macro answer(frase) -%}
+<h2 class="answer">{{ frase[0] }}{% if frase[1] %} <span>{{ frase[1] }}</span>{% endif %}</h2>
+{%- endmacro %}
+
 {#- Número herói: um por tela. value já formatado (use brl_hero para centavos apagados). -#}
 {% macro hero(label, value, icon_name=None) -%}
 <div class="hero">
@@ -20,9 +25,9 @@
 {%- endmacro %}
 
 {#- Número de apoio. Com href vira link (card inteiro clicável). -#}
-{% macro stat(label, value, sub=None, icon_name=None, href=None, value_tone="", cls="") -%}
+{% macro stat(label, value, sub=None, href=None, value_tone="", cls="") -%}
 {%- set inner -%}
-  <span class="stat-label">{% if icon_name %}{{ icon(icon_name) }}{% endif %}{{ label }}{% if href %}{{ icon("arrow-up-right", "go i-sm") }}{% endif %}</span>
+  <span class="stat-label">{{ label }}{% if href %}{{ icon("arrow-up-right", "go i-sm") }}{% endif %}</span>
   <span class="stat-value {{ value_tone }}">{{ value }}</span>
   {% if caller %}<span class="stat-sub">{{ caller() }}</span>{% elif sub %}<span class="stat-sub">{{ sub }}</span>{% endif %}
 {%- endset -%}
@@ -163,9 +168,10 @@
         current, "Revisar") }}
 {%- endmacro %}
 
-{#- O que toda tela tem no canto do cabeçalho: esconder valores e o menu Adicionar (#pop-add, em base.html). -#}
+{#- O que toda tela tem no canto do cabeçalho: buscar, esconder valores e o menu Adicionar (#pop-add, em base.html). -#}
 {% macro page_tools() -%}
 <div class="page-tools">
+  <a class="icon-btn search-btn" href="/buscar" data-dialog="dlg-busca" aria-label="Busca geral" title="Busca geral (Ctrl+K)">{{ icon("search") }}</a>
   <button class="icon-btn discreet-btn" type="button" data-discreet-toggle aria-label="Esconder valores" title="Esconder valores">
     <span class="when-off">{{ icon("eye") }}</span><span class="when-on">{{ icon("eye-off") }}</span>
   </button>

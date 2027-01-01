@@ -116,9 +116,9 @@ def test_toda_tela_tem_o_olho_e_o_botao_adicionar(client):
     client.post("/demo/entrar", data={"csrf_token": csrf(client)})
     for rota in ("/", "/contas", "/contas/lancamentos", "/contas/fixas", "/contas/orcamento", "/contas/gastos/Mercado", "/investimentos",
                  "/carteira", "/renda-fixa", "/previdencia", "/rendimentos", "/metas", "/ativo/EGIE3", "/patrimonio", "/imposto-de-renda",
-                 "/revisar", "/conciliacao", "/recomendacoes", "/analises", "/importar", "/configuracoes"):
-        cabecalho = _trecho(client.get(rota).text, 'class="page-head"', "Adicionar</span>")
-        assert "data-discreet-toggle" in cabecalho and 'popovertarget="pop-add"' in cabecalho, rota
+                 "/revisar", "/conciliacao", "/recomendacoes", "/analises", "/importar", "/configuracoes", "/buscar"):
+        cabecalho = _trecho(client.get(rota).text, 'class="page-head', "Adicionar</span>")
+        assert "data-discreet-toggle" in cabecalho and 'popovertarget="pop-add"' in cabecalho and 'data-dialog="dlg-busca"' in cabecalho, rota
 
 
 def test_adicionar_abre_formularios_que_existem(client):
@@ -151,16 +151,18 @@ def test_revisar_lista_o_mesmo_que_o_inicio_e_leva_a_cada_item(client):
     itens, titulos = r'class="inbox-item[^"]*" href="([^"]+)"', r'class="inbox-item[^>]*>.*?<b>(.*?)</b>'
     pagina, inicio = client.get("/revisar").text, client.get("/").text
     revisar = re.findall(itens, pagina)
-    assert re.findall(titulos, pagina) == re.findall(titulos, inicio)
-    # a assinatura que subiu tem botões próprios em Revisar, no lugar do link do cartão inteiro
-    assert revisar and revisar == [h for h in re.findall(itens, inicio) if h != "/contas/proximos#aumentos"]
+    # Revisar agrupa por assunto e troca o resumo da IA por uma linha por sugestão, com o botão que aplica
+    em_revisar, no_inicio = set(re.findall(titulos, pagina)), re.findall(titulos, inicio)
+    assert no_inicio and {t for t in no_inicio if "sugestões da IA" not in t} <= em_revisar
+    assert [g for g in ("Com prazo", "Para conferir", "Sugestões da IA</h2>") if g not in pagina] == []
+    assert pagina.count('action="/orcamento/aplicar"') == 2
     assert 'action="/contas/proximos/ciente"' in pagina and "Ver cobranças" in pagina
-    assert "/conciliacao" in revisar and "/recomendacoes" in revisar
+    assert "/conciliacao" in revisar
 
 
 def test_revisar_vazio_diz_que_esta_em_dia(client):
     pagina = client.get("/revisar").text
-    assert "Tudo em dia." in pagina and "Nada pede sua atenção agora." in pagina
+    assert "Nada pede sua atenção." in pagina and "inbox-item" not in _trecho(pagina, "<main", "</main>")
 
 
 @pytest.mark.parametrize(("rota", "aba", "segundo"), [
@@ -236,16 +238,17 @@ def test_boas_vindas_na_base_vazia(client):
 
 def test_inicio_com_dados_mostra_o_patrimonio_e_os_ultimos_lancamentos(client, dados_exemplo):
     pagina = client.get("/").text
-    assert "Patrimônio" in pagina and "Últimos lançamentos" in pagina
+    assert 'data-chart="net-worth"' in pagina and "Últimos lançamentos" in pagina
     assert "Pagamento de fatura" not in pagina.split("Últimos lançamentos", 1)[1].split("Pede sua atenção", 1)[0]
 
 
 def test_gastos_troca_de_mes(client, dados_exemplo):
     anterior = (date.today().replace(day=1) - timedelta(days=1)).strftime("%Y-%m")
-    pagina = client.get(f"/contas?mes={anterior}").text
-    assert f"Gasto em {formatting.month_long(anterior)}" in pagina
+    frase = _trecho(client.get(f"/contas?mes={anterior}").text, 'class="answer"', "</h2>")
+    assert "Você gastou" in frase and f"em {formatting.month_long(anterior)}." in frase
     # mês inválido cai no corrente
-    assert f"Gasto em {formatting.month_long(date.today().isoformat())}" in client.get("/contas?mes=1999-01").text
+    frase = _trecho(client.get("/contas?mes=1999-01").text, 'class="answer"', "</h2>")
+    assert f"em {formatting.month_long(date.today().isoformat())}." in frase
 
 
 def test_lancamentos_abrem_no_painel_com_a_regra_ali(client, dados_exemplo):
@@ -290,7 +293,7 @@ def test_investimentos_resumo_e_abas(client):
     pagina = client.get("/investimentos").text
     for aba in ("/carteira", "/renda-fixa", "/previdencia", "/rendimentos", "/metas"):
         assert f'href="{aba}"' in pagina
-    assert "Onde aportar" in pagina and "Alocação" in pagina
+    assert "Próximo aporte" in pagina and "Alocação" in pagina
     assert demo.path().exists()
 
 

@@ -1,24 +1,16 @@
 {% extends "base.html" %}
-{% from "_ui.html" import page_tools, icon, stat, badge, chip, modal, empty %}
+{% from "_ui.html" import page_tools, answer, icon, badge, chip, modal, empty %}
 {% block title %}Bens{% endblock %}
 {% block content %}
 <div class="page-head">
   <div>
     <h1>Bens</h1>
-    <div class="sub">Imóveis, veículos e bens físicos integrados ao seu patrimônio líquido · avaliações e KPIs pela IA</div>
   </div>
   <div class="actions">
     <button class="btn" type="button" data-dialog="dlg-novo-bem">{{ icon("plus") }}Novo bem</button>
   </div>
   {{ page_tools() }}
 </div>
-
-<section class="stats">
-  {% call stat("Total em bens", summary.total_cents|brl_compact, icon_name="building-2") %}{{ summary.count }} {{ "bem ativo" if summary.count == 1 else "bens ativos" }}{% if total_patrimonio_cents %} · {{ ((summary.total_cents / total_patrimonio_cents))|pct(1, False) }} do total{% endif %}{% endcall %}
-  {% call stat("Imóveis", summary.imoveis_cents|brl_compact, icon_name="house") %}{{ summary.imoveis|length }} {{ "imóvel" if summary.imoveis|length == 1 else "imóveis" }}{% if summary.estimated_monthly_rent_cents %} · aluguel est. {{ summary.estimated_monthly_rent_cents|brl_whole }}/mês{% endif %}{% endcall %}
-  {% call stat("Veículos", summary.veiculos_cents|brl_compact, icon_name="car") %}{{ summary.veiculos|length }} {{ "veículo" if summary.veiculos|length == 1 else "veículos" }}{% endcall %}
-  {% call stat("Custos anuais est.", summary.estimated_annual_carrying_cents|brl_compact, icon_name="calendar-clock") %}IPTU/IPVA {{ summary.estimated_annual_tax_cents|brl_whole }} · Seguros {{ summary.estimated_annual_insurance_cents|brl_whole }}{% endcall %}
-</section>
 
 {% if not summary.assets %}
 <section class="card">
@@ -28,40 +20,39 @@
   </div>
 </section>
 {% else %}
-<section class="grid">
-  <article class="card card-flush span-5">
-    <div class="card-head">
-      <h2 class="card-title">Bens cadastrados</h2>
-      <span class="muted">{{ summary.count }} {{ "item" if summary.count == 1 else "itens" }}</span>
-    </div>
-    <div class="rows">
-      {% for a in summary.assets %}
-      {% set is_sel = selected and selected.id == a.id %}
-      {% set lv = a.latest_valuation %}
-      <a class="row{% if is_sel %} is-active{% endif %}" href="/patrimonio?bem={{ a.id }}">
-        <span class="row-icon">{{ icon("house" if a.asset_type == "imovel" else "car" if a.asset_type == "veiculo" else "layers") }}</span>
-        <span class="row-main">
-          <span class="row-title">{{ a.name }}</span>
-          <span class="row-sub">
-            {{ a.subtype_label }}
-            {% if a.details.bairro or a.details.cidade %} · {{ a.details.bairro }}{% if a.details.bairro and a.details.cidade %}, {% endif %}{{ a.details.cidade }}{% if a.details.uf %}/{{ a.details.uf }}{% endif %}{% elif a.details.marca or a.details.modelo %} · {{ a.details.marca }} {{ a.details.modelo }}{% if a.details.ano %} {{ a.details.ano }}{% endif %}{% endif %}
-            {% if lv and lv.confidence %} · Confiança {{ lv.confidence_label|lower }}{% endif %}
-          </span>
-        </span>
-        <span class="row-end">
-          <b class="money">{{ a.effective_value_cents|brl_whole }}</b>
-          <small>{% if a.gain_pct is not none %}<span class="{{ a.gain_cents|tone }}">{{ a.gain_pct|pct(1) }}</span>{% else %}{{ a.valuation_method_label }}{% endif %}</small>
-        </span>
-      </a>
-      {% endfor %}
-    </div>
-  </article>
+{{ answer(frase) }}
+<section class="assets">
+  {% for a in summary.assets %}
+  {% set lv = a.latest_valuation %}
+  {% set atual = selected and selected.id == a.id %}
+  <a class="card asset-card{% if atual %} is-active{% endif %}" href="/patrimonio?bem={{ a.id }}#detalhe"{% if atual %} aria-current="true"{% endif %}>
+    <span class="card-head"><b class="card-title">{{ a.name }}</b>{{ icon("house" if a.asset_type == "imovel" else "car" if a.asset_type == "veiculo" else "layers") }}</span>
+    <span class="row-sub">{{ a.subtype_label }}{% if a.details.bairro or a.details.cidade %}, {{ a.details.bairro or a.details.cidade }}{% elif a.details.ano %}, {{ a.details.ano }}{% endif %}</span>
+    <span class="asset-value"><b class="money">{{ a.effective_value_cents|brl_whole }}</b>{% if a.gain_pct is not none %}<span class="{{ a.gain_cents|tone }}">{{ a.gain_pct|pct(1) }} desde a compra</span>{% endif %}</span>
+    <span class="asset-facts">
+      {% if lv and lv.value_low_cents and lv.value_high_cents %}<span><small>Faixa de mercado</small><b class="money">{{ lv.value_low_cents|brl_compact }} a {{ lv.value_high_cents|brl_compact }}</b></span>{% endif %}
+      {% if a.estimated_monthly_rent_cents %}<span><small>Aluguel estimado</small><b class="money">{{ a.estimated_monthly_rent_cents|brl_whole }} por mês</b></span>{% endif %}
+      {% if lv and lv.confidence %}<span><small>Confiança</small><b>{{ lv.confidence_label|capitalize }}</b></span>{% else %}<span><small>Avaliação</small><b>{{ a.valuation_method_label }}</b></span>{% endif %}
+    </span>
+  </a>
+  {% endfor %}
+</section>
+
+{% if summary.estimated_annual_carrying_cents or total_patrimonio_cents %}
+<section class="card card-flush">
+  <div class="card-head"><h2 class="card-title">Por trás dos números</h2></div>
+  <div class="rows">
+    {% if summary.estimated_annual_carrying_cents %}<div class="row"><span class="row-icon">{{ icon("wallet") }}</span><span class="row-main"><span class="row-title">Custo de manter</span><span class="row-sub">IPTU e IPVA {{ summary.estimated_annual_tax_cents|brl_whole }}, seguros {{ summary.estimated_annual_insurance_cents|brl_whole }} e outros</span></span><span class="row-end"><b class="money">{{ summary.estimated_annual_carrying_cents|brl_whole }}</b><small>por ano</small></span></div>{% endif %}
+    {% if total_patrimonio_cents %}<div class="row"><span class="row-icon">{{ icon("scale") }}</span><span class="row-main"><span class="row-title">Peso no que você tem</span><span class="row-sub">Bens mais o patrimônio financeiro somam {{ total_patrimonio_cents|brl_compact }}</span></span><span class="row-end"><b>{{ (summary.total_cents / total_patrimonio_cents)|pct(1, False) }}</b></span></div>{% endif %}
+  </div>
+</section>
+{% endif %}
 
   {% if selected %}
   {% set d = selected.details %}
   {% set lv = selected.latest_valuation %}
   {% set kpis = lv.kpis if lv and lv.kpis else {} %}
-  <article class="card span-7">
+  <article class="card" id="detalhe">
     <div class="card-head">
       <div>
         <h2 class="card-title">{{ selected.name }}</h2>
@@ -183,7 +174,7 @@
     <div class="pat-section">
       <h3>{{ "Fontes FIPE consultadas" if selected.asset_type == "veiculo" else "Comparáveis homogeneizados (NBR 14653-2)" }}</h3>
       <div class="table-wrap">
-        <table class="table">
+        <table class="data wrap-first">
           <thead>
             <tr>
               <th>Fonte</th>
@@ -225,7 +216,7 @@
     <div class="pat-section">
       <h3>Histórico de avaliações</h3>
       <div class="table-wrap">
-        <table class="table">
+        <table class="data wrap-first">
           <thead><tr><th>Data</th><th>Origem</th><th class="num">Valor</th><th>Confiança</th></tr></thead>
           <tbody>
             {% for v in selected.valuations %}
@@ -243,7 +234,6 @@
     {% endif %}
   </article>
   {% endif %}
-</section>
 {% endif %}
 
 {% macro asset_form(prefix, item=None) %}

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_ui.html" import page_tools, marca, icon, chip, badge, progress, gastos_tabs, modal, hint %}
+{% from "_ui.html" import page_tools, answer, marca, icon, chip, badge, progress, gastos_tabs, modal, hint %}
 {% block title %}Orçamento{% endblock %}
 {% set state_badge = {"ok": ("ok", "No ritmo"), "risco": ("warn", "Em risco"), "perto": ("neutral", "Perto"), "estourou": ("err", "Estourou")} %}
 {% set action_label = {"criar": "Criar meta", "ajustar": "Ajustar meta", "manter": "Manter", "remover": "Remover meta", "economizar": "Economizar"} %}
@@ -32,20 +32,15 @@
 {{ gastos_tabs("orcamento") }}
 
 {% if budget["items"] %}
-<section class="card hero-card" id="orcamento">
-  <div class="hero">
-    <div class="hero-label">Orçamento de {{ budget.month|month_long }} · {{ budget.days_left|plural("dia", "dias") }} para acabar</div>
-    <div class="hero-value money">{{ budget.total_spent|brl_whole }}<span class="of">de {{ budget.total_limit|brl_whole }}</span></div>
-    <div class="hero-meta">
-      {% if budget.total_spent > budget.total_limit %}{{ chip("Passou " ~ (budget.total_spent - budget.total_limit)|brl_whole, "down") }}
-      {% elif budget.per_day is not none %}<span>Cabe <b class="strong money">{{ budget.per_day|brl_whole }}</b> por dia</span>{% endif %}
-      {% if budget.at_risk %}{{ chip(budget.at_risk|plural("em risco", "em risco"), "warn", "triangle-alert") }}{% endif %}
-      {% if budget.near_limit %}{{ chip(budget.near_limit|string ~ " perto do limite") }}{% endif %}
-      {% if budget.coverage is not none and budget.coverage < 0.9 %}<span>· as metas cobrem {{ budget.coverage|pct(0, False) }} do que você gastou</span>{% endif %}
-    </div>
-  </div>
+{{ answer(frase) }}
+<section class="budget-line" id="orcamento" aria-label="Orçamento do mês">
   {{ progress(budget.total_pct, "fill-over" if budget.total_pct and budget.total_pct > 1 else "fill-risk" if budget.total_pct and budget.total_pct > budget.day / budget.days_in_month + 0.1 else "",
               budget.day / budget.days_in_month, "Hoje: " ~ (budget.day / budget.days_in_month)|pct(0, False) ~ " do mês") }}
+  <div class="budget-line-foot">
+    <span>{% if budget.total_spent > budget.total_limit %}Passou <b class="money down">{{ (budget.total_spent - budget.total_limit)|brl_whole }}</b>{% elif budget.per_day is not none %}Cabem <b class="money">{{ budget.per_day|brl_whole }}</b> por dia{% endif %}{% if budget.near_limit %}, {{ budget.near_limit|plural("meta perto", "metas perto") }} do limite{% endif %}</span>
+    <span>{{ budget.days_left|plural("dia", "dias") }} para acabar {{ budget.month|month_long }}</span>
+  </div>
+  {% if budget.coverage is not none and budget.coverage < 0.9 %}<p class="footnote">As metas cobrem {{ budget.coverage|pct(0, False) }} do que você gastou.</p>{% endif %}
 </section>
 
 {% set tiles = budget["items"]|rejectattr("is_total")|list %}

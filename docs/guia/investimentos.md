@@ -3,13 +3,15 @@
 A área de **Investimentos** reúne a carteira, os fundamentos das empresas, as metas de alocação e as análises dos
 ativos. Esta página explica o que cada tela mostra e como os números são calculados.
 
+![Tela de investimentos](../imagens/investimentos.png)
+
 ## Resumo
 
 A aba **Resumo** traz:
 
 - total investido e evolução no tempo;
 - alocação por classe contra as metas;
-- **Onde aportar**, com o valor sugerido para o próximo aporte;
+- **Próximo aporte**, com o valor sugerido para o próximo aporte;
 - maiores variações do dia.
 
 O total inclui ações, FIIs, ETFs, BDRs, renda fixa, previdência e caixinhas. O caixa em conta entra no
@@ -17,7 +19,7 @@ patrimônio, mas não no total investido.
 
 ## Ações e FIIs
 
-A aba **Ações e FIIs** mostra:
+**Ativos › Ações e FIIs** mostra:
 
 - valor de mercado e variação do dia;
 - resultado não realizado, em reais e em percentual;
@@ -72,7 +74,7 @@ Regras simples geram avisos:
 
 ## Renda fixa
 
-A aba **Renda fixa** mostra valor bruto e líquido de IR, rendimento sobre o valor aplicado, vencimentos e
+**Ativos › Renda fixa** mostra valor bruto e líquido de IR, rendimento sobre o valor aplicado, vencimentos e
 distribuição por tipo. Caixinhas e RDB entram pelo Open Finance ou pelo modelo CSV; CDB, LCI, LCA e Tesouro também
 podem vir da Posição B3.
 
@@ -83,7 +85,7 @@ O patrimônio usa a renda fixa pelo **valor bruto**. O imposto regressivo é con
 Previdência privada é produto de seguradora (SUSEP) e fica no Open Insurance, não no Open Finance. A Pluggy não a
 devolve, e a contribuição descontada em folha também não passa pela conta.
 
-Na aba **Previdência**, registre o saldo do extrato do banco sempre que quiser atualizar:
+Em **Ativos › Previdência**, registre o saldo do extrato do banco sempre que quiser atualizar:
 
 - saldo bruto;
 - total contribuído;
@@ -99,9 +101,9 @@ cada intervalo e é comparada ao CDI.
 Se um dia o Open Finance trouxer o plano, ele é gravado como **Previdência**. Nesse caso, apague os lançamentos
 manuais do mesmo plano para não contar em dobro.
 
-## Proventos e CDI
+## Proventos
 
-A aba **Proventos e CDI** mostra a renda passiva:
+A aba **Proventos** mostra a renda passiva:
 
 - proventos creditados na conta, ligados ao ativo quando há um evento de mesmo valor em até 5 dias;
 - rendimento do saldo parado.

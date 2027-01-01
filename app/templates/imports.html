@@ -3,13 +3,13 @@
 {% block title %}Importar{% endblock %}
 {% set run_status = {'success': ('ok', 'Concluída'), 'partial': ('warn', 'Parcial'), 'running': ('warn', 'Em andamento'), 'failed': ('err', 'Falhou')} %}
 {% block content %}
-<div class="page-head">
+<div class="page-head titled">
   <div><h1>Importar</h1><div class="sub">O formato é detectado sozinho. Importar de novo não duplica.</div></div>
   {{ page_tools() }}
 </div>
 
 <section class="grid">
-  <article class="card span-8">
+  <article class="card span-7">
     <form method="post" action="/importar" enctype="multipart/form-data" data-busy="Importando…">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <div class="dropzone">
@@ -33,7 +33,7 @@
       </div>
     </form>
   </article>
-  <article class="card card-flush span-4">
+  <article class="card card-flush span-5">
     <div class="card-head"><h2 class="card-title">Últimas importações</h2></div>
     {% if recent_runs %}
     <div class="rows">
