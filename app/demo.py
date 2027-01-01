@@ -441,6 +441,7 @@ class _Seeder:
         today = self.today
         with db.transaction() as con:
             n = 0
+            last_sale = min(d for _, _, trades in TRADES for d, q in trades if q < 0)
             for account, ticker, trades in TRADES:
                 iid = self.instruments[ticker]
                 first = today - timedelta(days=max(d for d, _ in trades) + 1)
@@ -453,6 +454,8 @@ class _Seeder:
                 held: list[tuple[date, int]] = []
                 for days_ago, quantity in trades:
                     day = today - timedelta(days=days_ago)
+                    if quantity < 0 and days_ago == last_sale and day.year < today.year:
+                        day = today  # em janeiro, a tela do IR da bolsa também precisa de uma venda no ano
                     price = self.price(ticker, day)
                     n += 1
                     con.execute(
@@ -467,6 +470,8 @@ class _Seeder:
                 bank = 1 if account == 3 else 4
                 for m in range(36, -1, -1):
                     pay_day = _month_day(today, m, 15)
+                    if pay_day is None and today.month == 1 and rule and rule[0] == "INCOME":
+                        pay_day = today  # começo de janeiro: a tela do IR precisa de um provento no ano
                     if rule is None or pay_day is None or pay_day.month not in rule[1]:
                         continue
                     quantity = sum(q for d, q in held if d < pay_day - timedelta(days=10))

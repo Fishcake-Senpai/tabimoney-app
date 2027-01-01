@@ -11,12 +11,15 @@ base (sempre por migração automática) e o contrato da CLI.
 
 ## [Não lançado]
 
-## [0.25.0] - 2026-12-31
+## [0.25.0] - 2027-01-01
 
 ### Adicionado
 - **Próximos dias**, em Gastos: quanto do saldo está livre até o próximo salário e quanto isso dá por dia, com faturas, parcelas, contas fixas, o que costuma sair todo mês, DARF e salário esperado, dia a dia. O Início mostra o resumo, e Revisar avisa quando o saldo não vai dar. Também no MCP (`proximos_dias`) e na CLI (`proximos-dias`).
 - **Aviso de assinatura que subiu de preço**, em Próximos dias e em Revisar, com quanto custa a mais por ano. **Está certo** aceita o preço novo.
 - **Faturas do cartão pelo Open Finance**: vencimento, fechamento e valor, nos bancos que informam. Nos outros, o vencimento é estimado pelos pagamentos e pode ser acertado em Próximos dias.
+
+### Corrigido
+- **Demonstração**: nas primeiras semanas do ano, a tela de Imposto de Renda da bolsa aparecia vazia. Agora ela sempre tem uma venda e um provento no ano corrente.
 
 ## [0.24.0] - 2026-12-31
 
